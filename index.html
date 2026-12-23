@@ -9,7 +9,7 @@
 <meta name="apple-mobile-web-app-title" content="Teste mic">
 <meta name="theme-color" content="#f7f6f3">
 <meta name="robots" content="noindex">
-<title>Teste do microfone, parte 2</title>
+<title>Teste do microfone, reteste</title>
 <style>
 :root{--bg:#f7f6f3;--tinta:#1d1d1f;--suave:#5f6068;--linha:#d9d7d0;--dir:#1f5fa8;--esq:#b4541a;--ok:#1d7a46;--duv:#9a6a00;--err:#b3261e;--carta:#fff}
 *{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
@@ -25,6 +25,7 @@ button.p{background:var(--dir);border-color:var(--dir);color:#fff}button:disable
 .alvo{min-height:112px;display:flex;flex-direction:column;justify-content:center;text-align:center}.alvo div{font-size:28px;font-weight:700;line-height:1.25}.alvo .d{color:var(--dir)}.alvo .e{color:var(--esq)}.alvo small{font-size:15px;color:var(--suave);font-weight:400;display:block}
 svg{display:block;width:100%;height:auto}.fila{display:flex;gap:6px;margin:10px 0;overflow:hidden}.fila span{flex:1 1 0;min-width:0;text-align:center;font-size:14px;padding:6px 2px;border-radius:8px;border:1px solid var(--linha);background:var(--carta);line-height:1.25}.fila span.a{border-color:var(--dir);border-width:2px;font-weight:700}.fila .d{color:var(--dir);display:block}.fila .e{color:var(--esq);display:block}
 .estado{border-radius:12px;padding:12px;text-align:center;font-weight:700;margin:12px 0;min-height:66px;display:flex;flex-direction:column;justify-content:center;background:#e9e7e1}.estado small{font-weight:400;font-size:15px}.estado.ok{background:#dcf2e4;color:var(--ok)}.estado.duv{background:#fbeecb;color:var(--duv)}.estado.err{background:#f9dedb;color:var(--err)}
+[hidden]{display:none!important}.mapa{margin:2px 0 8px}.perg{border:2px solid var(--duv);border-radius:12px;padding:12px;background:#fff8e6;margin:12px 0}.perg p{margin:0 0 10px}
 table{border-collapse:collapse;width:100%;font-size:15px;margin:4px 0 10px}td,th{border-bottom:1px solid var(--linha);padding:7px 4px;text-align:right}td:first-child,th:first-child{text-align:left}th{color:var(--suave);font-weight:600}
 textarea{width:100%;height:150px;font:12px/1.35 ui-monospace,Menlo,monospace;border:1px solid var(--linha);border-radius:10px;padding:8px;background:#fff;color:var(--tinta)}
 .cols{display:flex;flex-direction:column;flex:1}.cols>.b{display:flex;flex-direction:column;flex:1}
@@ -48,9 +49,9 @@ const parcial=(m,h)=>{const B=inharm(m);return h*hz(m)*Math.sqrt((1+B*h*h)/(1+B)
 const generico=m=>Array.from({length:NH},(_,i)=>{const h=i+1,f=parcial(m,h);return Math.pow(h,-1.05)*Math.min(1,Math.pow(f/200,1.2))});
 class Detector{
  constructor(sr){this.sr=sr;this.fft=new FFT(NF);this.ff=new FFT(2048);this.m1=new Float32Array(NF/2);this.m2=new Float32Array(NF/2);this.f1=new Float32Array(1024);this.f2=new Float32Array(1024);this.perfil={};this.gab={};this.piso=new Float32Array(NB).fill(1e-5);this.fluxoRef=.0;
-  this.lim={ouvida:.16,ouvida1:.5,estranha:.42,fluxo:1.6}}
+  this.lim={ouvida:.16,ouvida1:.5,estranha:.42,fluxo:1.6,ganho:.02,ganhoFraca:.05}}
  faixas(mag,out){const k=NF/this.sr;for(let i=0;i<NB;i++){const a=fb(i-.5)*k,b=fb(i+.5)*k;let v=0;if(b-a<1.5){const c=fb(i)*k,j=c|0;v=mag[j]+(mag[j+1]-mag[j])*(c-j)}else for(let j=Math.ceil(a);j<=b;j++)if(mag[j]>v)v=mag[j];out[i]=v}return out}
- amp(m){if(this.perfil[m])return this.perfil[m];const ks=Object.keys(this.perfil).map(Number);if(ks.length<12)return generico(m);let a=-1,b=999;for(const k of ks){if(k<m&&k>a)a=k;if(k>m&&k<b)b=k}if(a<0)return this.perfil[b];if(b>998)return this.perfil[a];const w=(m-a)/(b-a);return this.perfil[a].map((v,i)=>Math.exp((1-w)*Math.log(v+1e-3)+w*Math.log(this.perfil[b][i]+1e-3)))}
+ amp(m){if(this.cru)return generico(m);if(this.perfil[m])return this.perfil[m];const ks=Object.keys(this.perfil).map(Number);if(ks.length<12)return generico(m);let a=-1,b=999;for(const k of ks){if(k<m&&k>a)a=k;if(k>m&&k<b)b=k}if(a<0)return b-m<=3?this.perfil[b]:generico(m);if(b>998)return m-a<=3?this.perfil[a]:generico(m);const w=(m-a)/(b-a);return this.perfil[a].map((v,i)=>Math.exp((1-w)*Math.log(v+1e-3)+w*Math.log(this.perfil[b][i]+1e-3)))}
  gabaritos(T){if(this.gab[T])return this.gab[T];const W=[],meia=2/T;for(let m=LO;m<=HI;m++){const w=new Float32Array(NB),a=this.amp(m);for(let h=1;h<=NH;h++){const f=parcial(m,h);if(f>FMAX||f<B0*.9)continue;const c=Math.log2(f/B0)*POR_OITAVA,lb=Math.max(meia/f*POR_OITAVA/Math.LN2,1.25+(h>5?.5:0)),r=Math.ceil(lb);for(let i=Math.max(0,Math.floor(c)-r);i<=Math.min(NB-1,Math.ceil(c)+r);i++){const d=Math.abs(i-c)/lb;if(d<1){const v=Math.pow(a[h-1]*(.5+.5*Math.cos(Math.PI*d)),POT);if(v>w[i])w[i]=v}}}let s=0;for(const v of w)s+=v*v;s=Math.sqrt(s)||1;for(let i=0;i<NB;i++)w[i]/=s;W.push(w)}
   for(const q of[0,1,2]){const w=new Float32Array(NB);for(let i=0;i<NB;i++){const u=i/NB;w[i]=q==0?1:q==1?Math.max(0,1-2*u):Math.max(0,2*u-1)}let s=0;for(const v of w)s+=v*v;s=Math.sqrt(s);for(let i=0;i<NB;i++)w[i]/=s;W.push(w)}
   return this.gab[T]=W}
@@ -60,97 +61,118 @@ class Detector{
  novo(buf,at,T){const L=Math.round(T*this.sr),sk=Math.round(.008*this.sr),a=new Float32Array(NB),b=new Float32Array(NB);this.faixas(this.fft.mag(buf,at+sk,L-sk,this.m1),a);const Lp=Math.min(L-sk,at-Math.round(.012*this.sr));if(Lp>1000)this.faixas(this.fft.mag(buf,at-Math.round(.012*this.sr)-Lp,Lp,this.m2),b);const x=new Float32Array(NB);let mx=0;for(let i=0;i<NB;i++){const v=Math.max(0,a[i]-1.05*b[i]-2.2*this.piso[i]);x[i]=v;if(v>mx)mx=v}const c=mx*.004;for(let i=0;i<NB;i++)x[i]=x[i]>c?Math.pow(x[i],POT):0;return{x,mx}}
  ativ(buf,at,T){const{x,mx}=this.novo(buf,at,T);const h=this.ajustar(x,this.gabaritos(T));let M=1e-9;const r={};for(let m=LO;m<=HI;m++)if(h[m-LO]>M)M=h[m-LO];for(let m=LO;m<=HI;m++)r[m]=h[m-LO]/M;return{r,mx,x}}
  calibrar(m,buf,at,T=.37){const{x}=this.novo(buf,at,T),a=[];let M=0;for(let h=1;h<=NH;h++){const f=parcial(m,h);let v=0;if(f<=FMAX&&f>=B0){const c=Math.round(Math.log2(f/B0)*POR_OITAVA);for(let i=Math.max(0,c-1);i<=Math.min(NB-1,c+1);i++)v=Math.max(v,x[i])}v=Math.pow(v,1/POT);a.push(v);M=Math.max(M,v)}if(M>0){this.perfil[m]=a.map(v=>v/M);this.gab={}}}
+ ganho(x,T,toca,soando){const G=this.gabaritos(T),todas=[...toca,...(soando||[])].filter(n=>n>=LO&&n<=HI),R=G.slice(-3);let tot=1e-9;for(const v of x)tot+=v;
+  const custo=ns=>{const W=[...ns.map(n=>G[n-LO]),...R],h=this.ajustar(x,W,45),y=new Float32Array(NB).fill(1e-6);W.forEach((w,k)=>{for(let i=0;i<NB;i++)y[i]+=h[k]*w[i]});let s=0;for(let i=0;i<NB;i++)s+=x[i]>0?x[i]*Math.log(x[i]/y[i])-x[i]+y[i]:y[i];return s};
+  const c=custo(todas),o={};for(const e of toca)o[e]=(custo(todas.filter(n=>n!==e))-c)/tot;return o}
  // toca = notas esperadas; soando = notas que ainda podem estar soando
- julgar(r,toca,soando){const n=toca.length,E=new Set(toca),S=new Set(soando||[]),lim=n==1?this.lim.ouvida1:this.lim.ouvida;const parente=j=>toca.some(e=>[12,19,24,28,31,36,-12,-24].includes(j-e));
+ julgar(r,toca,soando,som){const n=toca.length,E=new Set(toca),S=new Set(soando||[]),lim=n==1?this.lim.ouvida1:this.lim.ouvida;const parente=j=>toca.some(e=>[12,19,24,28,31,36,-12,-24].includes(j-e));
   const ouv=toca.filter(e=>r[e]>=lim);let est=[],oit=false;for(let j=LO;j<=HI;j++){if(E.has(j)||S.has(j))continue;if(r[j]>=this.lim.estranha&&toca.some(e=>Math.abs(e-j)<=19)){if(parente(j))oit=true;else if([...S].some(s=>[12,19,24].includes(j-s))&&r[j]<.8)continue;else est.push(j)}}
-  const falta=toca.filter(e=>!ouv.includes(e));if(falta.length&&!est.length)for(let j=LO;j<=HI;j++)if(!E.has(j)&&!S.has(j)&&!parente(j)&&r[j]>=this.lim.ouvida&&falta.some(f=>Math.abs(f-j)<=2))est.push(j);const troca=falta.some(f=>[1,2].some(d=>[f-d,f+d].some(j=>!E.has(j)&&!S.has(j)&&r[j]>=this.lim.ouvida)));let res;if(!est.length&&(falta.length==0||(n>=4&&falta.length==1&&!troca)))res='certo';else if(est.length)res='errado';else res='duvida';return{res,ouv,est,falta,oit}}
+  const falta=toca.filter(e=>!ouv.includes(e));if(falta.length&&!est.length)for(let j=LO;j<=HI;j++)if(!E.has(j)&&!S.has(j)&&!parente(j)&&r[j]>=this.lim.ouvida&&falta.some(f=>Math.abs(f-j)<=2))est.push(j);const troca=falta.some(f=>[1,2].some(d=>[f-d,f+d].some(j=>!E.has(j)&&!S.has(j)&&r[j]>=this.lim.ouvida)));let res,g=null;if(!est.length&&(falta.length==0||(n>=4&&falta.length==1&&!troca)))res='certo';else if(est.length)res='errado';else res='duvida';
+  if(res=='certo'&&n>1&&som&&som.x){g=this.ganho(som.x,som.T,toca,soando);const sem=toca.filter(e=>g[e]<(falta.includes(e)?this.lim.ganhoFraca:this.lim.ganho));if(sem.length){res='duvida';for(const e of sem)if(!falta.includes(e))falta.push(e)}}
+  return{res,ouv,est,falta,oit,g}}
+ // batida ou nota: o som novo ainda esta la 0,17 s depois?
+ sustenta(buf,at){const sr=this.sr,A=[-.16,.17].map((a,k)=>{const v=new Float32Array(NB),L=Math.round((k?.12:.148)*sr);this.faixas(this.fft.mag(buf,at+Math.round(a*sr),L,this.m1),v);return v});let e=0,b=0,m=0,p=0;for(let i=0;i<NB;i++){const z=Math.max(0,A[1][i]-1.05*A[0][i]-2.2*this.piso[i]);e+=z*z;b+=A[0][i]*A[0][i];if(z>m)m=z;if(this.piso[i]>p)p=this.piso[i]}return{nov:10*Math.log10((e+1e-14)/(b+1e-14)),m:m/(p+1e-9)}}
+ // energia no meio do caminho entre os parciais de m: se for grande, a nota tocada foi a de uma oitava abaixo
+ oitava(buf,at,m,T=.5){const{x}=this.novo(buf,at,T),pega=f=>{if(f<B0||f>2600)return null;const c=Math.round(Math.log2(f/B0)*POR_OITAVA);let v=0;for(let i=Math.max(0,c-1);i<=Math.min(NB-1,c+1);i++)v=Math.max(v,x[i]);return Math.pow(v,1/POT)};let meio=0,cheio=0,imp=0,par=0;for(let k=1;k<=8;k++){const a=pega((k-.5)*hz(m)),b=pega(parcial(m,k));if(a!=null)meio=Math.max(meio,a);if(b!=null){cheio=Math.max(cheio,b);if(k%2)imp=Math.max(imp,b);else par=Math.max(par,b)}}return{baixo:meio/(cheio+1e-12),alto:imp/(par+1e-12)}}
  fluxo(buf,fim){const L=2048,d=Math.round(.035*this.sr);this.mag2(buf,fim-L,this.f1);this.mag2(buf,fim-L-d,this.f2);let s=0,n=0;const k=2048/this.sr,g=this.pisoF||1e-4;for(let i=Math.ceil(150*k);i<5000*k;i+=1){const u=Math.log((this.f1[i]+g)/(this.f2[i]+g));if(u>0)s+=Math.min(u,3);n++}return 10*s/n}
  mag2(buf,ini,out){return this.ff.mag(buf,ini,2048,out)}
  silencio(buf,fim){const L=8192,a=new Float32Array(NB);this.piso.fill(0);let nf=0;for(let q=0;q<3;q++){this.faixas(this.fft.mag(buf,fim-L*(q+1),L,this.m1),a);for(let i=0;i<NB;i++)this.piso[i]=Math.max(this.piso[i],a[i])}for(let q=0;q<4;q++){this.mag2(buf,fim-2048*(q+1),this.f1);const k=2048/this.sr;let s=0,n=0;for(let i=Math.ceil(150*k);i<5000*k;i++){s+=this.f1[i];n++}nf=Math.max(nf,s/n)}this.pisoF=Math.max(nf*4,2e-6)}
 }
 class Escuta{
- constructor(det){this.d=det;this.t0=-1;this.fim=-1;this.toca=[];this.soando=[];this.pico=0}
+ constructor(det){this.d=det;this.surdo=0;this.ult=-9;this.t0=-1;this.fim=-1;this.toca=[];this.soando=[];this.pico=0}
  esperar(toca,soando){this.toca=toca.slice();this.soando=(soando||[]).slice();this.t0=-1}
  subiu(buf){const n=Math.round(.024*this.d.sr),L=buf.length;let a=0,b=0;for(let i=L-n;i<L;i++)a+=buf[i]*buf[i];for(let i=L-2*n-Math.round(.01*this.d.sr),k=0;k<n;k++,i++)b+=buf[i]*buf[i];return a>b*0.6}
  ataque(buf,agora){const sr=this.d.sr,p=Math.round(.004*sr),n=30,e=[];for(let i=0;i<n;i++){const a=buf.length-p*(n-i);let s=0;for(let k=0;k<p;k++)s+=buf[a+k]*buf[a+k];e.push(Math.sqrt(s/p))}let mi=1e9,im=0,ini=0,g=0;for(let i=2;i<n;i++){const antes=(e[i-1]+e[i-2])/2+1e-6,r=e[i]/antes*Math.min(1,e[i]/(Math.max(...e)+1e-9)*2);if(r>g){g=r;ini=i}}return agora-(n-ini)*.004}
  tick(buf,agora){if(!this.toca.length)return null;const d=this.d,f=d.fluxo(buf,buf.length);
-  if(this.t0<0){if(agora-this.fim<.02||f<d.lim.fluxo||!this.subiu(buf))return null;const t=this.ataque(buf,agora);if(t<this.fim-.03||t-this.ult<.1)return null;this.t0=t;this.i=0;this.out=null;return{tipo:'ataque',t,f}}
+  if(agora<this.surdo){this.t0=-1;return null}
+  if(this.t0<0){if(agora-this.fim<.02||f<d.lim.fluxo||!this.subiu(buf))return null;const t=this.ataque(buf,agora);if(t<this.fim-.03||t-this.ult<.1||t<this.surdo-.02)return null;this.t0=t;this.i=0;this.out=null;return{tipo:'ataque',t,f}}
   const T=Core_T[this.i],passou=agora-this.t0;
-  if(passou>.17&&f>d.lim.fluxo*1.15&&this.i>0){const t=this.ataque(buf,agora);if(t-this.t0>.15&&this.out)return this.fechar(agora,t)}
-  if(passou<T+.004)return null;const at=buf.length-Math.round(passou*d.sr),z=performance.now(),a=d.ativ(buf,at,T);this.out=d.julgar(a.r,this.toca,this.soando);this.out.T=T;this.out.r=a.r;this.out.at=at;this.custo=performance.now()-z;this.i++;
-  const min=Math.min(...this.toca)<48?.18:.12;if((this.out.res=='certo'&&T>=min)||this.i>=Core_T.length)return this.fechar(agora);return null}
- fechar(agora,prox){const o=this.out;this.ult=this.t0;const t=this.t0;this.t0=-1;this.fim=prox?prox-.05:agora;return{tipo:'resultado',t,atraso:agora-t,...o}}
+  const n=this.toca.length;if(passou>(n>1?.3:.09)&&f>d.lim.fluxo*1.15){const t=this.ataque(buf,agora);if(t-this.t0>(n>1?.28:.085)){const at0=buf.length-Math.round(passou*d.sr);if(!this.out||this.vazio(this.out)){this.t0=t;this.i=0;this.out=null;this.trocas=(this.trocas||0)+1;return null}return this.fechar(agora,t,buf)}}
+  if(passou<T+.004)return null;const at=buf.length-Math.round(passou*d.sr),z=performance.now(),a=d.ativ(buf,at,T);this.out=d.julgar(a.r,this.toca,this.soando,{x:a.x,T});this.out.T=T;this.out.x=a.x;this.out.r=a.r;this.out.at=at;this.custo=performance.now()-z;this.i++;
+  const min=Math.min(...this.toca)<48||this.toca.length>1?.18:.12;if((this.out.res=='certo'&&T>=min)||this.i>=Core_T.length)return this.fechar(agora,0,buf);return null}
+ // nenhuma nota esperada apareceu nem um pouco
+ vazio(o){return o.res!='certo'&&this.toca.every(n=>o.r[n]<d_min)}
+ fechar(agora,prox,buf){const o=this.out;if(o.res!='certo'&&this.vazio(o)&&buf&&agora-this.t0>=.3){const s=this.d.sustenta(buf,buf.length-Math.round((agora-this.t0)*this.d.sr));o.sus=s;const topo=Object.keys(o.r).reduce((a,b)=>o.r[a]>=o.r[b]?a:b);if(s.m<.6||s.nov<-20||(this.soando.includes(+topo)&&!o.est.length))o.res='ruido'}
+  this.ult=this.t0;const t=this.t0;this.t0=-1;this.fim=prox?prox-.05:agora;return{tipo:'resultado',t,atraso:agora-t,...o}}
 }
-const Core_T=TEMPOS;
+const Core_T=TEMPOS,d_min=.16;
 return{Detector,Escuta,hz,TEMPOS,LO,HI,NF}})();
 /*CORE-FIM*/
 
 </script>
 <script>
 'use strict';
-const VERSAO='2026-12-23a';
+const VERSAO='2026-12-23b';
 const $=(t,a={},...f)=>{const e=document.createElement(t);for(const k in a){if(k==='class')e.className=a[k];else if(k.startsWith('on'))e.addEventListener(k.slice(2),a[k]);else if(k==='html')e.innerHTML=a[k];else if(a[k]===true)e.setAttribute(k,'');else if(a[k]!==false)e.setAttribute(k,a[k])}for(const x of f.flat())if(x!=null&&x!==false&&x!==0)e.append(x);return e};
 const tela=document.getElementById('tela');const mostrar=(...x)=>{tela.replaceChildren(...x.flat().filter(Boolean));scrollTo(0,0)};
 
 // ---------- notas e exercicios ----------
 const L={C:0,D:2,E:4,F:5,G:7,A:9,B:11},NOME=['dó','dó sustenido','ré','ré sustenido','mi','fá','fá sustenido','sol','sol sustenido','lá','lá sustenido','si'],CURTO=['dó','dó#','ré','ré#','mi','fá','fá#','sol','sol#','lá','lá#','si'];
-const md=s=>L[s[0]]+(s.includes('#')?1:0)+12*(+s.at(-1)+1),nome=m=>NOME[m%12],curto=m=>CURTO[m%12];
-const REGIAO={2:'2 oitavas abaixo do dó central',3:'1 oitava abaixo do dó central',4:'região do dó central',5:'1 oitava acima do dó central',6:'2 oitavas acima do dó central'};
-const oit=m=>Math.floor(m/12)-1;
+const md=s=>L[s[0]]+(s.includes('#')?1:0)+12*(+s.at(-1)+1),nome=m=>NOME[m%12],curto=m=>CURTO[m%12],oit=m=>Math.floor(m/12)-1;
+const GRUPO={2:'segundo grupo à esquerda do dó central',3:'primeiro grupo à esquerda do dó central',4:'grupo do dó central',5:'primeiro grupo à direita',6:'segundo grupo à direita'};
 const NOTAS=[4,3,5,2,6].flatMap(o=>['C','D#','F','G#','A','B'].map(n=>({d:[md(n+o)],e:[]})));
 const AC=t=>t.split('|').map(x=>{const[e,d]=x.split('/').map(p=>p.trim()?p.trim().split(' ').map(md):[]);return{e,d}});
 const ACORDES=AC('/C4 E4|/D4 F4|/E4 G4|/C4 G4|/A3 E4|/C4 C5|/C4 E4 G4|/F4 A4 C5|/G4 B4 D5|/E4 G4 C5|/G4 C5 E5|A2 C3 E3/|E2 G#2 B2/|D3 F3 A3/|C3/E4 G4 C5|A2/C4 E4 A4|G2/B3 D4 G4|C3 G3/E4 C5|F2 C3/A3 F4|E2 B2/G#3 E4');
 const voz=t=>{const v=[];let p=0;for(const c of t.split('|'))for(const x of c.trim().split(' ')){const[n,d]=x.split(':');v.push([p,md(n),+d]);p+=+d}return v};
-const juntar=(d,e)=>{const m=new Map();for(const[k,v]of[['d',d],['e',e]])for(const[t,n,dur]of v){if(!m.has(t))m.set(t,{t,d:[],e:[],seg:[]});m.get(t)[k].push(n)}const r=[...m.values()].sort((a,b)=>a.t-b.t);for(const x of r)for(const[t,n,dur]of[...d,...e])if(t<x.t&&t+dur>x.t)x.seg.push(n);return r};
+const juntar=(d,e)=>{const m=new Map();for(const[k,v]of[['d',d],['e',e]])for(const[t,n]of v){if(!m.has(t))m.set(t,{t,d:[],e:[],seg:[]});m.get(t)[k].push(n)}const r=[...m.values()].sort((a,b)=>a.t-b.t);for(const x of r)for(const[t,n,dur]of[...d,...e])if(t<x.t&&t+dur>x.t)x.seg.push(n);return r};
 const PECA=juntar(voz('G4:1 E4:1 C4:2|D4:1 E4:1 F4:2|E4:1 G4:1 F4:1 D4:1|E4:2 C4:2|C4:1 D4:1 E4:1 G4:1|F4:1 E4:1 D4:2|E4:1 C4:1 D4:1 D4:1|C4:4'),voz('C3:4|G3:4|C3:2 G3:2|C3:2 E3:2|C3:4|D3:2 G3:2|E3:2 G3:2|C3:4'));
 const m1='E5 D#5 E5 B4 D5 C5',m2='A2/A4 E3/ A3/ C4 E4 A4',m3='E2/B4 E3/ G#3/ E4 G#4 B4';
 const ELISE=['E5 D#5',m1,m2,m3,'A2/C5 E3/ A3/ E4 E5 D#5',m1,m2,'E2/B4 E3/ G#3/ E4 C5 B4','A2/A4 E3/ A3/'].join(' ').split(' ').map(x=>{const[a,b]=x.split('/');return b===undefined?{e:[],d:[md(a)],seg:[]}:{e:[md(a)],d:b?[md(b)]:[],seg:[]}});
+const todas=[...new Set([...NOTAS,...ACORDES,...PECA,...ELISE].flatMap(x=>[...x.d,...x.e]))].sort((a,b)=>a-b);
+const CALIB=[...todas.filter(m=>m>=60),...todas.filter(m=>m<60).reverse()].map(m=>({d:[m],e:[]}));
 const SECOES={
- notas:{t:'30 notas',curto:'N',itens:NOTAS,vezes:1,passos:false,como:'Uma nota por vez. Segure por 2 segundos e solte.'},
- acordes:{t:'20 acordes',curto:'A',itens:ACORDES,vezes:1,passos:false,como:'Toque as notas juntas, segure por 2 segundos e solte.'},
- peca:{t:'Peça do diagnóstico',curto:'P',itens:PECA,vezes:3,passos:true,seg:3,como:'É a peça do teste 2, com os nomes. Devagar, sem pedal. Toque o que a tela pede e espere ela andar.'},
- elise:{t:'Für Elise, compassos 1 a 8',curto:'E',nome2:'Für Elise',itens:ELISE,vezes:3,passos:true,seg:6,como:'Metade da velocidade, sem pedal. Toque o que a tela pede e espere ela andar.'}};
+ calib:{t:'Calibração',curto:'C',itens:CALIB,vezes:1,tempo:'2 minutos',como:'Aqui o app só aprende o som do seu piano. Nada conta como acerto ou erro. Toque uma tecla por vez, segure 1 segundo e vá para a próxima. A ordem sobe a partir do dó central e depois desce a partir dele.'},
+ notas:{t:'30 notas',curto:'N',itens:NOTAS,vezes:1,tempo:'2 minutos',como:'Agora vale. Uma nota por vez. Confira no teclado inteiro em que grupo ela está.'},
+ acordes:{t:'20 acordes',curto:'A',itens:ACORDES,vezes:1,tempo:'2 minutos',como:'Toque as notas juntas, segure 1 segundo e solte.'},
+ elise:{t:'Für Elise, compassos 1 a 8',nome2:'Für Elise',curto:'E',itens:ELISE,vezes:2,passos:true,seg:6,tempo:'2 vezes, 1 minuto cada',como:'Metade da velocidade, sem pedal. Toque o que a tela pede e espere ela andar.'},
+ peca:{t:'Peça do diagnóstico',curto:'P',itens:PECA,vezes:1,passos:true,seg:3,tempo:'1 minuto',como:'Devagar, sem pedal, com os nomes na tela.'}};
+const LIMITE=9*60; // segundos tocando. com as trocas de tela, fica abaixo de 10 minutos
 
 // ---------- resultado guardado so neste aparelho (numeros, nunca som) ----------
-const CHAVE='teste-mic-2';let R;const novo=()=>({v:VERSAO,ev:{notas:[],acordes:[],peca:[[],[],[]],elise:[[],[],[]]},mic:[],perfil:{},info:{}});
-try{R=JSON.parse(localStorage.getItem(CHAVE))}catch(e){}if(!R||!R.ev)R=novo();const salvar=()=>{try{localStorage.setItem(CHAVE,JSON.stringify(R));return true}catch(e){return false}};
+const CHAVE='teste-mic-3';let R;const novo=()=>({v:VERSAO,ev:{calib:[[]],notas:[[]],acordes:[[]],elise:[[],[]],peca:[[]]},mic:[],perfil:{},info:{}});
+try{R=JSON.parse(localStorage.getItem(CHAVE))}catch(e){}if(!R||!R.ev||R.v!==VERSAO)R=novo();const salvar=()=>{try{localStorage.setItem(CHAVE,JSON.stringify(R));return true}catch(e){return false}};
+const soma=(k,n=1)=>R.info[k]=(R.info[k]||0)+n;
 const sozinho=()=>navigator.standalone===true||matchMedia('(display-mode: standalone)').matches;
-const modo=()=>sozinho()?'icone':'safari';
 
 // ---------- microfone ----------
-let ctx,fluxo,an,buf,det,esc,rel,travaTela;
+let ctx,fluxo,an,buf,det,esc,rel,travaTela,sessao=null;
 async function ligar(){
  if(!navigator.mediaDevices||!navigator.mediaDevices.getUserMedia)throw new Error('Este endereço não libera o microfone. A página precisa abrir em https.');
  const AC=window.AudioContext||window.webkitAudioContext;if(!ctx||ctx.state==='closed')ctx=new AC();const pronto=ctx.resume();
  const t=performance.now();fluxo=await navigator.mediaDevices.getUserMedia({audio:{echoCancellation:false,noiseSuppression:false,autoGainControl:false}});const espera=Math.round(performance.now()-t);await pronto;
  const tr=fluxo.getAudioTracks()[0],cfg=tr.getSettings?tr.getSettings():{};
  const f=ctx.createMediaStreamSource(fluxo);an=ctx.createAnalyser();an.fftSize=32768;const mudo=ctx.createGain();mudo.gain.value=0;f.connect(an);an.connect(mudo);mudo.connect(ctx.destination);buf=new Float32Array(an.fftSize);
- det=new Core.Detector(ctx.sampleRate);for(const k in R.perfil)det.perfil[k]=R.perfil[k];esc=new Core.Escuta(det);
- R.mic.push({modo:modo(),espera,sr:ctx.sampleRate,eco:cfg.echoCancellation,ruido:cfg.noiseSuppression,ganho:cfg.autoGainControl});if(R.mic.length>12)R.mic.shift();salvar();
+ novoDetector();sessao={modo:sozinho()?'icone':'safari',espera,sr:ctx.sampleRate,srMic:cfg.sampleRate??null,eco:cfg.echoCancellation??null,ruido:cfg.noiseSuppression??null,ganho:cfg.autoGainControl??null};
+ R.mic.push(sessao);if(R.mic.length>12)R.mic.shift();salvar();
  tr.addEventListener('ended',()=>{if(fluxo){desligar();inicio('O iPhone desligou o microfone. Toque em Ligar para continuar de onde parou.')}});
  try{travaTela=await navigator.wakeLock.request('screen')}catch(e){}
 }
-function desligar(){parar();if(fluxo){const f=fluxo;fluxo=null;f.getTracks().forEach(t=>t.stop())}if(ctx&&ctx.state!=='closed')ctx.close().catch(()=>{});ctx=null;if(travaTela){travaTela.release().catch(()=>{});travaTela=null}if(buf)buf.fill(0)}
-const parar=()=>{clearTimeout(rel);rel=0};
+function novoDetector(){const velho=det;det=new Core.Detector(ctx.sampleRate);if(velho){det.piso=velho.piso;det.pisoF=velho.pisoF;det.lim.fluxo=velho.lim.fluxo}for(const k in R.perfil)det.perfil[k]=R.perfil[k];esc=new Core.Escuta(det)}
+function desligar(){parar();if(fluxo){const f=fluxo;fluxo=null;f.getTracks().forEach(t=>t.stop())}if(ctx&&ctx.state!=='closed')ctx.close().catch(()=>{});ctx=null;det=null;if(travaTela){travaTela.release().catch(()=>{});travaTela=null}if(buf)buf.fill(0)}
+const parar=()=>{clearTimeout(rel);rel=0;contaTempo()};
 const ler=()=>{an.getFloatTimeDomainData(buf);return ctx.currentTime};
-document.addEventListener('visibilitychange',()=>{if(document.hidden&&fluxo){desligar();inicio('O teste pausou porque você saiu da página. O que já foi feito está guardado.')}});
+document.addEventListener('visibilitychange',()=>{if(document.hidden&&fluxo){fechaPend();S=null;desligar();inicio('O teste pausou porque você saiu da página. O que já foi feito está guardado.')}});
+// encostar no iPhone faz barulho no microfone: a escuta espera passar
+const ESPERA_TOQUE=.7;const encostou=()=>{if(ctx&&esc){esc.surdo=ctx.currentTime+ESPERA_TOQUE;esc.t0=-1;if(S){if(S.cal){S.cal=null;esc.fim=ctx.currentTime}if(!S.perg)S.avisar=true}}};
+for(const ev of['pointerdown','pointerup'])document.addEventListener(ev,encostou,true);
+let marca=0;function contaTempo(){const a=performance.now();if(marca)soma('tempo',(a-marca)/1000);marca=0}
 
 // ---------- telas ----------
-const feitos=k=>SECOES[k].passos?R.ev[k].filter(p=>p.length>=SECOES[k].itens.length).length:R.ev[k].length;
-function inicio(msg){
- parar();const ligado=!!fluxo;
- const linhas=Object.keys(SECOES).map((k,i)=>{const s=SECOES[k],f=feitos(k),tot=s.passos?s.vezes:s.itens.length,ok=f>=tot;const antes=i&&Object.keys(SECOES).slice(0,1).some(z=>feitos(z)<SECOES[z].itens.length);
-  return $('button',{class:'etapa',disabled:!!(!ligado||(antes&&!ok)),onclick:()=>explicar(k)},$('span',{},`${i+1}. ${s.t}`,$('small',{},s.passos?'3 passadas, cerca de 3 minutos cada':i?'cerca de 3 minutos':'cerca de 4 minutos, e calibra o resto')),$('b',{},ok?'Feito':`${f} de ${tot}`))});
- const temAlgo=Object.keys(SECOES).some(k=>feitos(k)>0);
- mostrar($('h1',{},'Teste do microfone, parte 2'),$('p',{class:'s'},sozinho()?'Aberto pelo ícone, em modo de app.':'Aberto em uma aba do Safari.'),
-  msg&&$('p',{class:'aviso'},msg),
-  !sozinho()&&$('p',{class:'aviso'},'O teste vale pelo ícone. No Safari, toque em Compartilhar e em Adicionar à Tela de Início. Depois abra por lá. Sem barra de endereço na tela, deu certo.'),
-  !ligado&&$('p',{},'Piano no alto-falante, no volume de sempre, sem pedal. iPhone na estante. O som é analisado na hora e descartado. Nada é gravado nem enviado.'),
-  $('div',{class:'pilha'},!ligado?$('button',{class:'p',onclick:comecar},temAlgo?'Ligar o microfone e continuar':'Ligar o microfone'):$('button',{onclick:()=>{desligar();inicio('Microfone desligado. Ligue de novo e veja se o iPhone pede a permissão outra vez.')}},'Desligar o microfone'),linhas,
-   temAlgo&&$('button',{class:ligado?'':'',onclick:resultado},'Ver o resultado')),
-  temAlgo&&$('p',{class:'s fim'},$('button',{onclick:()=>{if(apagarOk){R=novo();salvar();apagarOk=false;if(det)det=new Core.Detector(ctx?ctx.sampleRate:48000),esc=new Core.Escuta(det);if(fluxo)silencio();else inicio('Resultado apagado.')}else{apagarOk=true;inicio('Toque de novo em Apagar para confirmar.')}}},'Apagar tudo e recomeçar')));
-}
+const cheias=k=>R.ev[k].filter(p=>p.length>=SECOES[k].itens.length).length,feito=k=>cheias(k)>=SECOES[k].vezes,comecou=k=>R.ev[k].some(p=>p.length);
 let apagarOk=false;
+// apagar limpa as respostas, mas guarda os dados da sessao aberta (modo, taxa do microfone, ruido do quarto)
+function apagar(){const inf={ruido:R.info.ruido,fluxo:R.info.fluxo};R=novo();if(fluxo&&sessao){R.mic.push(sessao);Object.assign(R.info,inf)}S=null;salvar();if(fluxo){det.perfil={};novoDetector()}}
+function inicio(msg){
+ parar();S=null;const ligado=!!fluxo,ks=Object.keys(SECOES);
+ const linhas=ks.map((k,i)=>{const s=SECOES[k],ok=feito(k),lib=ks.slice(0,i).every(feito);return $('button',{class:'etapa',disabled:!!(!ligado||!lib),onclick:()=>explicar(k)},$('span',{},(i?i+'. ':'Antes: ')+s.t,$('small',{},s.tempo)),$('b',{},ok?'Feito':s.vezes>1?`${cheias(k)} de ${s.vezes}`:`${R.ev[k][0].length} de ${s.itens.length}`))});
+ const tem=ks.some(comecou);
+ mostrar($('h1',{},'Reteste do microfone'),$('p',{class:'s'},sozinho()?'Aberto pelo ícone, em modo de app.':'Aberto em uma aba do Safari.'),
+  msg&&$('p',{class:'aviso'},msg),
+  !sozinho()&&$('p',{class:'aviso'},'O teste vale pelo ícone. No Safari, toque em Compartilhar e em Adicionar à Tela de Início. Depois abra por lá.'),
+  !ligado&&$('p',{},'Menos de 10 minutos. Piano no alto-falante, no volume de sempre, sem pedal. iPhone na estante. O som é analisado na hora e descartado. Nada é gravado nem enviado.'),
+  $('div',{class:'pilha'},!ligado&&$('button',{class:'p',onclick:comecar},tem?'Ligar o microfone e continuar':'Ligar o microfone'),linhas,tem&&$('button',{onclick:resultado},'Ver o resultado')),
+  tem&&$('p',{class:'s fim'},$('button',{onclick:()=>{if(apagarOk){apagarOk=false;apagar();inicio('Respostas apagadas.')}else{apagarOk=true;inicio('Toque de novo em Apagar para confirmar.')}}},'Apagar tudo e recomeçar')));
+}
 async function comecar(){
  mostrar($('h1',{},'Ligando o microfone'),$('p',{},'Se o iPhone perguntar, toque em Permitir.'));
  try{await ligar()}catch(e){desligar();return inicio(e.name==='NotAllowedError'?'O microfone não foi permitido. Toque em Ligar e escolha Permitir.':'Não consegui ligar o microfone: '+(e.message||e.name))}
@@ -158,78 +180,105 @@ async function comecar(){
  silencio();
 }
 function silencio(){
- mostrar($('h1',{},'Fique em silêncio'),$('p',{},'Três segundos, sem tocar nem falar. O app mede o ruído do quarto.'),$('div',{class:'estado'},'Medindo'));
- setTimeout(()=>{if(!ctx)return;ler();let p=0;for(const v of buf)p=Math.max(p,Math.abs(v));if(p===0){desligar();return inicio('O microfone abriu, mas não chegou som. Feche a página, abra de novo e tente outra vez. Se repetir, me conte.')}det.silencio(buf,buf.length);let f=0;for(let i=0;i<6;i++)f=Math.max(f,det.fluxo(buf,buf.length-i*3000));det.lim.fluxo=Math.min(3,Math.max(1.6,f*2));R.info.ruido=+(20*Math.log10(p)).toFixed(0);R.info.fluxo=+det.lim.fluxo.toFixed(2);salvar();inicio()},3000);
+ mostrar($('h1',{},'Fique em silêncio'),$('p',{},'Quatro segundos, sem tocar nem encostar no iPhone. O app mede o ruído do quarto.'),$('div',{class:'estado'},'Medindo'));
+ setTimeout(()=>{if(!ctx)return;ler();let p=0;for(const v of buf)p=Math.max(p,Math.abs(v));if(p===0){desligar();return inicio('O microfone abriu, mas não chegou som. Feche a página, abra de novo e tente outra vez. Se repetir, me conte.')}det.silencio(buf,buf.length);let f=0;for(let i=0;i<6;i++)f=Math.max(f,det.fluxo(buf,buf.length-i*3000));det.lim.fluxo=Math.min(3,Math.max(1.6,f*2));R.info.ruido=+(20*Math.log10(p)).toFixed(0);R.info.fluxo=+det.lim.fluxo.toFixed(2);salvar();inicio()},4000);
 }
-function explicar(k){apagarOk=false;const s=SECOES[k];mostrar($('h1',{},s.t),$('p',{},s.como),$('p',{},'A cor laranja é a mão esquerda. A azul é a direita. O ponto vermelho no teclado é o dó central.'),$('p',{},$('b',{},'Se você errar, '),'toque em "Não valeu, repetir". O teste mede o microfone, não você.'),$('p',{},$('b',{},'Se tocar certo e a tela não reagir, '),'use "Toquei e nada aconteceu".'),$('div',{class:'pilha fim'},$('button',{class:'p',onclick:()=>rodar(k)},(s.passos?R.ev[k].some(p=>p.length)&&feitos(k)<s.vezes:R.ev[k].length&&feitos(k)<s.itens.length)?'Continuar':'Começar'),$('button',{onclick:()=>inicio()},'Voltar')))}
+function explicar(k){apagarOk=false;const s=SECOES[k];mostrar($('h1',{},s.t),$('p',{},s.como),
+ k==='calib'?$('p',{},'Cada grupo de teclas vai de um dó até o si. O desenho mostra o piano inteiro, com 88 teclas. O ponto vermelho é o dó central.'):$('p',{},'A cor laranja é a mão esquerda. A azul é a direita. O ponto vermelho é o dó central.'),
+ k==='calib'?$('p',{},'Se o som parecer de outra tecla, o app avisa e você confere.'):$('p',{},$('b',{},'Quando o app não reconhecer, '),'ele pergunta se você tocou a tecla certa. Responda com calma. É isso que separa erro seu de erro do microfone.'),
+ $('p',{},'Depois de encostar no iPhone, espere aparecer "Toque agora".'),
+ $('div',{class:'pilha fim'},$('button',{class:'p',onclick:()=>rodar(k)},comecou(k)&&!feito(k)?'Continuar':'Começar'),$('button',{onclick:()=>inicio()},'Voltar')))}
 
-function teclado(de,ate,mostra,seg){
- de-=de%12<5?de%12:de%12-5;const fimOit=ate%12<5?4:11;ate+=fimOit-ate%12;const br=[];for(let m=de;m<=ate;m++)if(![1,3,6,8,10].includes(m%12))br.push(m);
- const W=700,w=W/br.length,H=Math.min(160,Math.max(118,w*4.4)),cor=m=>mostra.e.includes(m)?'#b4541a':mostra.d.includes(m)?'#1f5fa8':(seg||[]).includes(m)?'#cfd6df':null;let o='';
- br.forEach((m,i)=>{o+=`<rect x="${(i*w).toFixed(1)}" y="0" width="${w.toFixed(1)}" height="${H}" fill="${cor(m)||'#fff'}" stroke="#777" stroke-width="1"/>`;if(cor(m)&&w>30&&!(seg||[]).includes(m))o+=`<text x="${((i+.5)*w).toFixed(1)}" y="${H-12}" text-anchor="middle" font-size="${Math.min(24,w*.5)}" font-weight="700" fill="#fff">${curto(m)}</text>`;if(m===60)o+=`<circle cx="${((i+.5)*w).toFixed(1)}" cy="${H+11}" r="6" fill="#b3261e"/>`});
- br.forEach((m,i)=>{if([0,2,5,7,9].includes(m%12)&&m+1<=ate){const c=cor(m+1);o+=`<rect x="${((i+1)*w-w*.3).toFixed(1)}" y="0" width="${(w*.6).toFixed(1)}" height="${H*.6}" fill="${c||'#222'}" stroke="#222"/>`}});
- return $('div',{role:'img','aria-label':'Teclado com as teclas marcadas',html:`<svg viewBox="0 0 700 ${H+20}">${o}</svg>`})}
+const PRETA=[1,3,6,8,10];
+function desenho(de,ate,cor,W,H,texto){const br=[];for(let m=de;m<=ate;m++)if(!PRETA.includes(m%12))br.push(m);const w=W/br.length;let o='';
+ br.forEach((m,i)=>{const c=cor(m);o+=`<rect x="${(i*w).toFixed(1)}" y="0" width="${w.toFixed(1)}" height="${H}" fill="${c||'#fff'}" stroke="#8a8a8a" stroke-width="1"/>`;if(texto&&c&&c!=='#cfd6df')o+=`<text x="${((i+.5)*w).toFixed(1)}" y="${H-12}" text-anchor="middle" font-size="${Math.min(24,w*.5)}" font-weight="700" fill="#fff">${curto(m)}</text>`;if(m===60)o+=`<circle cx="${((i+.5)*w).toFixed(1)}" cy="${H+10}" r="6.5" fill="#b3261e"/>`});
+ br.forEach((m,i)=>{if(m+1<=ate&&PRETA.includes((m+1)%12)){const c=cor(m+1);o+=`<rect x="${((i+1)*w-w*.3).toFixed(1)}" y="0" width="${(w*.6).toFixed(1)}" height="${H*.6}" fill="${c||'#222'}" stroke="${c||'#222'}" stroke-width="${texto?1:2}"/>`}});return `<svg viewBox="0 0 ${W} ${H+18}">${o}</svg>`}
+function teclado(it,seg){const ns=[...it.e,...it.d],cor=m=>it.e.includes(m)?'#b4541a':it.d.includes(m)?'#1f5fa8':(seg||[]).includes(m)?'#cfd6df':null;
+ let a=Math.min(...ns),b=Math.max(...ns);a-=a%12;b+=11-b%12;if(a===b-11){if(a%12===0&&ns[0]<60)b+=12;else a-=12}
+ return $('div',{role:'img','aria-label':'Teclado com as teclas marcadas'},$('div',{class:'mapa',html:desenho(21,108,cor,700,62,false)}),$('div',{html:desenho(a,b,cor,700,Math.min(150,700/((b-a+1)/12*7)*3.4),true)}))}
 
-let S;// estado da secao em andamento
+let S=null;// estado da secao em andamento
 function rodar(k){
- const s=SECOES[k];let passada=0;if(s.passos){passada=R.ev[k].findIndex(p=>p.length<s.itens.length);if(passada<0){R.ev[k]=[[],[],[]];passada=0}}else if(R.ev[k].length>=s.itens.length)R.ev[k]=[];
- S={k,s,passada,lista:s.passos?R.ev[k][passada]:R.ev[k],atual:null,calib:null};S.i=S.lista.length;const tds=s.itens.flatMap(x=>[...x.d,...x.e]);S.min=Math.min(...tds);S.max=Math.max(...tds);
- S.el={topo:$('div',{class:'topo'}),barra:$('i'),alvo:$('div',{class:'alvo'}),tec:$('div'),fila:$('div',{class:'fila'}),est:$('div',{class:'estado','aria-live':'polite'})};
- mostrar(S.el.topo,$('div',{class:'barra'},S.el.barra),$('div',{class:'cols'},$('div',{},S.el.alvo,S.el.tec,s.passos?S.el.fila:null),$('div',{class:'b'},S.el.est,$('div',{class:'pilha fim'},$('div',{class:'linha'},$('button',{onclick:naoValeu},'Não valeu, repetir'),$('button',{onclick:nada},'Toquei e nada aconteceu')),$('button',{onclick:()=>{parar();S=null;inicio()}},'Parar e guardar')))));
- pedir();laco();
+ const s=SECOES[k];let v=R.ev[k].findIndex(p=>p.length<s.itens.length);if(v<0){R.ev[k]=R.ev[k].map(()=>[]);v=0;if(k==='calib')R.perfil={}}
+ S={k,s,v,lista:R.ev[k][v],pend:[],cal:null,perg:false,avisar:true,bar:0};S.i=S.lista.length;if(k==='calib'&&!S.i){R.perfil={};R.info.forcadas=0;R.info.recal=0}det.perfil={...R.perfil};det.cru=k==='calib';det.gab={};
+ S.el={topo:$('div',{class:'topo'}),barra:$('i'),alvo:$('div',{class:'alvo'}),tec:$('div'),fila:$('div',{class:'fila'}),est:$('div',{class:'estado','aria-live':'polite'}),perg:$('div'),bot:$('div',{class:'pilha fim'})};
+ S.el.bot.append($('div',{class:'linha'},$('button',{onclick:voltar1},'Voltar uma'),k!=='calib'&&$('button',{onclick:nada},'Toquei e nada aconteceu')),$('button',{onclick:()=>{fechaPend();inicio()}},'Parar e guardar'));
+ mostrar(S.el.topo,$('div',{class:'barra'},S.el.barra),$('div',{class:'cols'},$('div',{},S.el.alvo,S.el.tec,s.passos?S.el.fila:null),$('div',{class:'b'},S.el.est,S.el.perg,S.el.bot)));
+ esc.surdo=ctx.currentTime+ESPERA_TOQUE;marca=performance.now();pedir();laco();
 }
 const rotulo=(it,g)=>[it.d.length?$('div',{class:'d'},(it.e.length||g?'Direita: ':'')+it.d.map(nome).join(', ')):null,it.e.length?$('div',{class:'e'},'Esquerda: '+it.e.map(nome).join(', ')):null];
 function pedir(){
- const{s,k,el}=S,it=s.itens[S.i],tudo=[...it.e,...it.d];S.t0=0;S.atual=S.atual&&S.atual.i===S.i?S.atual:{i:S.i,tent:0,prim:null};
- const so=[];if(s.passos)for(let q=Math.max(0,S.i-s.seg);q<S.i;q++)so.push(...s.itens[q].e,...s.itens[q].d);(it.seg||[]).forEach(n=>so.push(n));esc.esperar(tudo,so.filter(n=>!tudo.includes(n)));
- el.topo.replaceChildren($('span',{},(s.nome2||s.t)+(s.passos?`, passada ${S.passada+1} de ${s.vezes}`:'')),$('span',{},`${S.i+1} de ${s.itens.length}`));el.barra.style.width=100*S.i/s.itens.length+'%';
- el.alvo.replaceChildren(...rotulo(it,s.passos||tudo.length>1).filter(Boolean));if(k==='notas')el.alvo.append($('small',{},REGIAO[oit(tudo[0])]));if(it.seg&&it.seg.length)el.alvo.append($('small',{},'Continue segurando: '+it.seg.map(nome).join(', ')));
- let a=S.min,b=S.max;if(!s.passos){a=Math.min(...tudo);b=Math.max(...tudo);if(k==='notas'){a=36;b=95}else{a=Math.min(a,55);b=Math.max(b,64)}}el.tec.replaceChildren(teclado(a,b,it,it.seg));
+ const{s,k,el}=S,it=s.itens[S.i],tudo=[...it.e,...it.d];S.bar=0;S.cal=null;
+ const so=[];for(let q=Math.max(0,S.i-(s.passos?s.seg:1));q<S.i;q++)so.push(...s.itens[q].e,...s.itens[q].d);(it.seg||[]).forEach(n=>so.push(n));esc.esperar(tudo,[...new Set(so)].filter(n=>!tudo.includes(n)));
+ el.topo.replaceChildren($('span',{},(s.nome2||s.t)+(s.vezes>1?`, vez ${S.v+1} de ${s.vezes}`:'')),$('span',{},`${S.i+1} de ${s.itens.length}`));el.barra.style.width=100*S.i/s.itens.length+'%';
+ el.alvo.replaceChildren(...rotulo(it,s.passos||tudo.length>1).filter(Boolean));if(tudo.length===1&&!s.passos)el.alvo.append($('small',{},tudo[0]===60?'o dó central, no ponto vermelho':GRUPO[oit(tudo[0])]));if(it.seg&&it.seg.length)el.alvo.append($('small',{},'Continue segurando: '+it.seg.map(nome).join(', ')));
+ el.tec.replaceChildren(teclado(it,it.seg));
  if(s.passos)el.fila.replaceChildren(...[0,1,2,3,4].map(q=>{const x=s.itens[S.i+q];return x?$('span',{class:q?'':'a'},$('i',{class:'d',style:'font-style:normal'},x.d.map(curto).join(' ')||'\u00a0'),$('i',{class:'e',style:'font-style:normal'},x.e.map(curto).join(' ')||'\u00a0')):$('span',{style:'visibility:hidden'},'.')}));
 }
-const estado=(c,t,m)=>{S.el.est.className='estado '+c;S.el.est.replaceChildren(t,...(m?[$('small',{},m)]:[]))};
+const estado=(c,t,m)=>{if(!S)return;S.el.est.hidden=false;S.el.est.className='estado '+c;S.el.est.replaceChildren(t,...(m?[$('small',{},m)]:[]))};
 function laco(){
- parar();estado('','Toque agora');let ant=0;
- const passo=()=>{if(!S||!ctx)return;rel=setTimeout(passo,14);if(ctx.state!=='running'){ctx.resume();return}const t=ler();if(ant&&t-ant>.12)R.info.engasgos=(R.info.engasgos||0)+1;ant=t;
-  if(S.calib&&t-S.calib.t>.46){const c=S.calib;S.calib=null;if(t-c.t<.62){det.calibrar(c.n,buf,buf.length-Math.round((t-c.t)*ctx.sampleRate));if(det.perfil[c.n])R.perfil[c.n]=det.perfil[c.n].map(v=>+v.toFixed(3))}}
-  if(S.pausa&&t<S.pausa)return;const o=esc.tick(buf,t);if(!o)return;if(o.tipo==='ataque')return estado('','Ouvindo');decidir(o,t)};passo();
+ clearTimeout(rel);let ant=0;
+ const passo=()=>{if(!S||!ctx)return;rel=setTimeout(passo,14);if(ctx.state!=='running'){ctx.resume();return}const t=ler();if(ant&&t-ant>.12)soma('engasgos');ant=t;
+  if((R.info.tempo||0)+(performance.now()-marca)/1000>LIMITE&&!S.perg){fechaPend();parar();S=null;return resultado('Deu o tempo máximo. O que foi feito já basta.')}
+  if(S.perg)return;
+  if(t<esc.surdo){if(S.avisar){S.avisar=false;estado('','Espere um instante')}S.mudo=true;return}if(S.mudo){S.mudo=false;estado('','Toque agora')}
+  if(S.k==='calib')return passoCalib(t);
+  const o=esc.tick(buf,t);if(!o)return;if(o.tipo==='ataque')return;if(o.res==='ruido'){S.bar++;soma('barulhos');return}decidir(o,t)};passo();
 }
-const db=(at,sr)=>{let p=0;for(let i=Math.max(0,at);i<buf.length;i++)p=Math.max(p,Math.abs(buf[i]));return p};
-// iscas: com o mesmo som, o que o app diria se a partitura pedisse outra coisa
-function iscas(o,it){const ns=[...it.e,...it.d],so=esc.soando,q={s:0,sn:0,o:0,on:0,f:0,fn:0};const v=(a,c)=>{q[c+'n']++;if(det.julgar(o.r,a,so.filter(n=>!a.includes(n))).res==='certo')q[c]++};
- [1,-1,2,-2].forEach((d,j)=>{const z=j%ns.length,a=ns.map((n,i)=>i===z?n+d:n);if(new Set(a).size===ns.length&&a.every(n=>n>=28&&n<=103))v(a,'s')});if(ns.length===1)for(const d of[12,-12])if(ns[0]+d>=28&&ns[0]+d<=103)v([ns[0]+d],'o');for(const d of[3,-4])if(!ns.includes(ns[0]+d))v([...ns,ns[0]+d],'f');return q}
+// ---------- calibracao: aprende o som, nao mede acerto ----------
+function passoCalib(t){
+ if(!S.cal){const o=esc.tick(buf,t);if(o&&o.tipo==='ataque'){S.cal={t:o.t};esc.t0=-1;esc.fim=t+9;estado('','Ouvindo, segure')}return}
+ const dt=t-S.cal.t;if(dt<.56)return;const at=buf.length-Math.round(dt*ctx.sampleRate),m=S.s.itens[S.i].d[0];S.cal=null;esc.fim=t;esc.ult=t-.1;
+ const sus=det.sustenta(buf,at),a=det.ativ(buf,at,.5);if(a.r[m]<.2&&S.bar<3&&(sus.m<.6||sus.nov<-20)){S.bar++;soma('barulhos');return estado('','Toque agora','Ouvi um barulho, não uma nota.')}
+ const z=det.oitava(buf,at,m);let topo=Core.LO;for(let j=Core.LO;j<=Core.HI;j++)if(a.r[j]>a.r[topo])topo=j;let pk=0;for(let i=Math.max(0,at);i<buf.length;i++)pk=Math.max(pk,Math.abs(buf[i]));
+ const reg={r:'c',n:m,x:Math.round(a.r[m]*100),b:Math.min(999,Math.round(z.baixo*100)),a:Math.min(999,Math.round(z.alto*100)),p:Math.round(20*Math.log10(pk+1e-6))};
+ const usar=(f)=>{det.calibrar(m,buf2,at);det.gab={};if(f){reg.f=1;soma('forcadas')}if(det.perfil[m])R.perfil[m]=det.perfil[m].map(v=>+v.toFixed(3));S.lista.push(reg);S.i++;salvar();if(S.i>=S.s.itens.length)return terminou();pedir();estado('ok','Guardado. Próxima')};
+ const buf2=buf.slice();if(a.r[m]>=.2&&z.baixo<.25&&z.alto>.1)return usar(false);
+ const meio=z.baixo>=.25&&z.baixo<900,soou=meio&&((topo-m)%12===0||[7,-5,16,4,-8].includes(topo-m))?'da mesma nota, uma oitava abaixo':topo>m&&(topo-m)%12===0?'da mesma nota, uma oitava acima':topo!==m?'de '+nome(topo):'diferente do esperado';
+ perguntar(`Pedi ${nome(m)}, no ${GRUPO[oit(m)]}. O som parece ${soou}. Confira no desenho do piano inteiro.`,[['Vou tocar de novo','p',()=>{soma('recal');pedir()}],['Toquei a certa, pode usar','',()=>usar(true)]]);
+}
+// ---------- pergunta: separa erro do dedo de erro do microfone ----------
+function perguntar(t,ops){S.perg=true;S.el.est.hidden=true;S.el.bot.hidden=true;S.el.perg.replaceChildren($('div',{class:'perg'},$('p',{},t),$('div',{class:'pilha'},ops.map(([r,c,f])=>$('button',{class:c,onclick:()=>{if(!S)return;S.perg=false;S.el.perg.replaceChildren();S.el.bot.hidden=false;S.avisar=true;f()}},r)))));S.el.perg.scrollIntoView({block:'nearest'})}
+const db=at=>{let p=0;for(let i=Math.max(0,at);i<buf.length;i++)p=Math.max(p,Math.abs(buf[i]));return p};
+// iscas: com o mesmo som, o que o app diria se a partitura pedisse outra coisa. so no fim da secao, para nao atrasar a escuta
+function iscas(o,ns,so){const q={s:0,sn:0,o:0,on:0,f:0,fn:0,m:0,mn:0};const v=(a,c)=>{q[c+'n']++;if(det.julgar(o.r,a,so.filter(n=>!a.includes(n)),o).res==='certo')q[c]++};
+ [1,-1,2,-2].forEach((d,j)=>{const z=j%ns.length,a=ns.map((n,i)=>i===z?n+d:n);if(new Set(a).size===ns.length&&a.every(n=>n>=28&&n<=103))v(a,'s')});if(ns.length===1)for(const d of[12,-12])if(ns[0]+d>=28&&ns[0]+d<=103)v([ns[0]+d],'o');for(const d of[3,-4])if(!ns.includes(ns[0]+d))v([...ns,ns[0]+d],'f');if(ns.length>1)for(const d of[7,12])if(!ns.includes(ns[0]+d))v([...ns,ns[0]+d],'m');return q}
+function fechaPend(){if(S&&det)for(const p of S.pend)p.reg.q=iscas(p.o,p.ns,p.so);if(S){S.pend=[];salvar()}}
 function decidir(o,t){
- const{s,k}=S,it=s.itens[S.i],ns=[...it.e,...it.d],p=db(o.at),a=S.atual;a.tent++;const reg={r:o.res[0],T:Math.round(o.T*100),x:ns.map(n=>Math.min(99,Math.round(o.r[n]*100))),p:Math.round(20*Math.log10(p+1e-6)),c:Math.round(esc.custo),q:iscas(o,it),at:Math.round(o.atraso*1000)};if(o.est.length)reg.e=o.est.slice(0,3).map(j=>[j,Math.round(o.r[j]*100)]);if(o.oit)reg.o=1;if(!a.prim)a.prim=reg;
- if(p>.98)R.info.estouro=(R.info.estouro||0)+1;
- if(o.res==='certo')estado('ok','Certo');else if(o.res==='errado')estado('err','Ouvi outra nota: '+o.est.slice(0,2).map(nome).join(' e '),s.passos?'Se você tocou certo, toque de novo. Se errou, use Não valeu.':'Se você errou, use Não valeu.');else estado('duv','Não ouvi bem',(o.falta.length?'Faltou ouvir: '+o.falta.map(nome).join(', ')+'. ':'')+(s.passos?'Toque de novo.':''));
- if(!s.passos){if(k==='notas'&&o.res!=='errado')S.calib={n:ns[0],t:o.t};S.pausa=t+1.1;return avancar(1100)}
- if(o.res==='certo'||a.tent>=3)avancar(0)
+ const{s}=S,it=s.itens[S.i],ns=[...it.e,...it.d],p=db(o.at);
+ const reg={r:o.res[0],T:Math.round(o.T*100),x:ns.map(n=>Math.min(99,Math.round(o.r[n]*100))),p:Math.round(20*Math.log10(p+1e-6)),c:Math.round(esc.custo),at:Math.round(o.atraso*1000)};if(o.est.length)reg.e=o.est.slice(0,3).map(j=>[j,Math.round(o.r[j]*100)]);if(o.oit)reg.o=1;if(S.bar)reg.b=S.bar;if(o.g)reg.g=Math.round(100*Math.min(...ns.map(n=>o.g[n])));if(p>.98)soma('estouro');
+ const so=esc.soando.slice(),guarda=()=>{S.pend.push({reg,o:{r:o.r,x:o.x,T:o.T},ns,so});S.lista.push(reg);S.i++;salvar();if(S.i>=s.itens.length)return terminou();pedir()};
+ if(o.res==='certo'){estado('ok',s.passos?'Certo':'Certo. Próxima');guarda();return}
+ reg.t=Object.keys(o.r).map(Number).sort((a,b)=>o.r[b]-o.r[a]).slice(0,4).map(j=>[j,Math.round(o.r[j]*100)]);
+ const z=ns.length===1?det.oitava(buf,o.at,ns[0],Math.min(.5,o.T)):null,baixo=z&&z.baixo>=.3&&z.baixo<900&&!s.passos;if(z){reg.lb=Math.min(999,Math.round(z.baixo*100));reg.la=Math.min(999,Math.round(z.alto*100))}
+ const ouvi=o.est.length?'Ouvi '+o.est.slice(0,2).map(nome).join(' e ')+'.':o.falta.length?'Não ouvi '+o.falta.map(nome).join(' e ')+'.':'Não ouvi bem.';
+ perguntar(`Pedi ${ns.map(nome).join(', ')}. ${baixo?'O som parece de uma oitava abaixo.':ouvi} Você tocou a tecla pedida?`,[['Sim, toquei a certa','',()=>{soma('sim');guarda()}],['Errei, vou repetir','',()=>{soma('errei');pedir()}],['Não sei, vou repetir','',()=>{soma('naosei');pedir()}]]);
 }
-function avancar(ms){const vez=S;S.lista.push({...S.atual.prim,k:S.atual.tent});S.i++;S.atual=null;salvar();const ir=()=>{if(S!==vez)return;if(S.i>=S.s.itens.length)return terminou();pedir();if(ms)estado('','Toque agora')};ms?setTimeout(ir,ms):ir()}
-function naoValeu(){if(!S)return;if(S.atual&&S.atual.tent&&S.i<S.s.itens.length){S.atual=null;R.info.descartes=(R.info.descartes||0)+1}else if(S.lista.length){S.lista.pop();S.i=S.lista.length;S.atual=null;R.info.descartes=(R.info.descartes||0)+1}S.calib=null;salvar();pedir();estado('','Toque de novo','Essa última não conta.')}
-function nada(){if(!S||!S.atual)return;const a=S.atual;a.tent++;if(!a.prim)a.prim={r:'n',x:[],T:0};if(!S.s.passos||a.tent>=3)return avancar(S.s.passos?0:300);estado('duv','Anotado','Toque de novo.')}
-function terminou(){parar();const{k,s,lista}=S,c=lista.filter(e=>e.r==='c').length;const p=S.passada;S=null;const mais=s.passos&&R.ev[k].some(x=>x.length<s.itens.length);const ks=Object.keys(SECOES),pr=ks[ks.indexOf(k)+1];
- mostrar($('h1',{},s.passos?`Passada ${p+1} terminada`:s.t+': terminado'),$('p',{},`O app acertou ${c} de ${lista.length} na primeira tentativa.`),s.passos&&$('p',{class:'s'},'Se você errou muitas vezes nesta passada, descarte e toque de novo.'),$('div',{class:'pilha fim'},mais?$('button',{class:'p',onclick:()=>rodar(k)},'Próxima passada'):pr?$('button',{class:'p',onclick:()=>explicar(pr)},'Seguir para: '+SECOES[pr].t):$('button',{class:'p',onclick:resultado},'Ver o resultado'),s.passos&&$('button',{onclick:()=>{R.ev[k][p]=[];salvar();rodar(k)}},'Descartar esta passada'),$('button',{onclick:()=>inicio()},'Voltar ao início')))}
+function voltar1(){if(!S||!S.lista.length)return;S.lista.pop();S.pend=S.pend.filter(p=>S.lista.includes(p.reg));S.i=S.lista.length;soma('voltou');if(S.k==='calib'){const m=S.s.itens[S.i].d[0];delete det.perfil[m];delete R.perfil[m];det.gab={}}salvar();pedir()}
+function nada(){if(!S)return;S.lista.push({r:'n',x:[],T:0,b:S.bar});S.i++;salvar();if(S.i>=S.s.itens.length)return terminou();pedir()}
+function terminou(){fechaPend();parar();const{k,s,lista}=S;S=null;det.cru=false;det.gab={};const ks=Object.keys(SECOES),pr=ks.find(z=>!feito(z)),c=lista.filter(e=>e.r==='c').length;
+ mostrar($('h1',{},s.t+(feito(k)?': pronto':`: vez ${cheias(k)} pronta`)),$('p',{},k==='calib'?'O app já conhece o som do seu piano. Agora começa a medição.':`O app acertou ${c} de ${lista.length}.`),$('div',{class:'pilha fim'},pr?$('button',{class:'p',onclick:()=>pr===k?rodar(k):explicar(pr)},pr===k?'Tocar de novo':'Seguir para: '+SECOES[pr].t):$('button',{class:'p',onclick:()=>resultado()},'Ver o resultado'),$('button',{onclick:()=>inicio()},'Voltar ao início')))}
 
 // ---------- resultado ----------
-const pct=(a,b)=>b?Math.round(100*a/b)+'%':'-';
-function contas(){const o={};for(const k in SECOES){const s=SECOES[k],ev=s.passos?R.ev[k].filter(p=>p.length>=s.itens.length):[R.ev[k]];const l=ev.flat(),c={n:l.length,c:0,e:0,d:0,z:0,q:{s:0,sn:0,o:0,on:0,f:0,fn:0},at:[],passadas:ev.length};for(const x of l){c[{c:'c',e:'e',d:'d',n:'z'}[x.r]]++;if(x.at)c.at.push(x.at);if(x.q)for(const z in c.q)c.q[z]+=x.q[z]||0}c.at.sort((a,b)=>a-b);c.med=c.at[c.at.length>>1]||0;c.porPassada=s.passos?ev.map(p=>[p.filter(x=>x.r==='c').length,p.filter(x=>x.r==='e').length,p.filter(x=>x.r==='d'||x.r==='n').length,p.length]):[];o[k]=c}
- const j={n:0,c:0};for(const k of['peca','elise'])R.ev[k].forEach(p=>p.forEach((x,i)=>{const it=SECOES[k].itens[i];if(p.length>=SECOES[k].itens.length&&(it.d.length&&it.e.length)){j.n++;if(x.r==='c')j.c++}}));o.juntas=j;return o}
-function texto(){const c=contas(),l=['TESTE DO MICROFONE, PARTE 2 ('+VERSAO+')'],u=R.mic.at(-1)||{};
- l.push('Aberto por: '+[...new Set(R.mic.map(m=>m.modo))].join(' e ')+'. Tela '+screen.width+'x'+screen.height+'. '+((navigator.userAgent.match(/OS (\d+[_\d]*)/)||[])[1]||'').replace(/_/g,'.'));
- l.push('Audio: '+u.sr+' Hz, eco '+u.eco+', ruido '+u.ruido+', ganho '+u.ganho+'. Silencio '+R.info.ruido+' dB, limiar '+R.info.fluxo+', estouros '+(R.info.estouro||0)+', engasgos '+(R.info.engasgos||0)+', descartes '+(R.info.descartes||0));
- const cs=Object.values(R.ev).flat(2).map(x=>x.c).filter(x=>x>=0).sort((a,b)=>a-b);l.push('Analise: mediana '+(cs[cs.length>>1]??'-')+' ms, maior '+(cs.at(-1)??'-')+' ms');
- l.push('Microfone ligado: '+R.mic.map(m=>m.modo[0]+m.espera).join(' ')+' ms');
- for(const k in SECOES){const x=c[k];if(!x.n)continue;l.push(`${SECOES[k].t}: ${x.c}/${x.n} certos (${pct(x.c,x.n)}), errado falso ${x.e}, nao ouvi bem ${x.d}, nada ${x.z}, atraso ${x.med} ms. Aceitou troca ${x.q.s}/${x.q.sn}, oitava ${x.q.o}/${x.q.on}, nota a mais ${x.q.f}/${x.q.fn}`);if(x.porPassada.length)l.push('  por passada (certo, errado, nao ouvi, total): '+x.porPassada.map(p=>p.join('/')).join('  '))}
- l.push(`Duas maos no mesmo instante: ${c.juntas.c}/${c.juntas.n} (${pct(c.juntas.c,c.juntas.n)})`,'','DETALHE');
- const it=(k,p)=>p.map((x,i)=>{const z=SECOES[k].itens[i];return i+x.r+x.T+':'+x.x.join('.')+(x.e?'!'+x.e.map(e=>e.join('=')).join(','):'')+(x.o?'o':'')+(x.r!=='c'?'('+[...z.e,...z.d].join('+')+')':'')+(x.k>1?'x'+x.k:'')+(i%5===0&&x.p?'@'+x.p:'')}).join(' ');
- for(const k in SECOES){const s=SECOES[k];if(s.passos)R.ev[k].forEach((p,i)=>{if(p.length)l.push(s.curto+(i+1)+' '+it(k,p))});else if(R.ev[k].length)l.push(s.curto+' '+it(k,R.ev[k]))}
- return l.join('\n')}
-function resultado(){parar();S=null;const c=contas(),tx=texto(),area=$('textarea',{readonly:true,'aria-label':'Resultado em texto'});area.value=tx;const av=$('p',{class:'s','aria-live':'polite'});
- const leitura=()=>{const n=c.notas,a=c.acordes;if(n.n<30||a.n<20)return'Faltam as notas ou os acordes para dar uma leitura.';if(n.c/n.n<.9)return'As notas ficaram abaixo do esperado. Me mande o resultado antes de qualquer conclusão.';if(n.c/n.n<=.95||a.c/a.n<=.85)return'As notas passaram perto, ou os acordes ficaram abaixo de 85%. Vou olhar o detalhe antes de decidir.';return'Notas acima de 95% e acordes acima de 85%. O plano segue como está.'};
- mostrar($('h1',{},'Resultado'),$('p',{},leitura()),$('table',{},$('tr',{},$('th',{},'Parte'),$('th',{},'Certo'),$('th',{},'Errado falso'),$('th',{},'Não ouviu')),Object.keys(SECOES).filter(k=>c[k].n).map(k=>{const x=c[k];return $('tr',{},$('td',{},SECOES[k].t),$('td',{},pct(x.c,x.n)),$('td',{},pct(x.e,x.n)),$('td',{},pct(x.d+x.z,x.n)))}),c.juntas.n?$('tr',{},$('td',{},'Duas mãos no mesmo instante'),$('td',{},pct(c.juntas.c,c.juntas.n)),$('td',{},''),$('td',{},'')):null),
-  $('p',{class:'s'},'Copie o texto e cole na nossa conversa. São só números, sem som.'),$('div',{class:'pilha'},$('button',{class:'p',onclick:async()=>{let ok=false;try{await navigator.clipboard.writeText(tx);ok=true}catch(e){area.focus();area.select();area.setSelectionRange(0,tx.length);try{ok=document.execCommand('copy')}catch(e2){}}av.textContent=ok?'Copiado. Agora cole na conversa.':'Não deu para copiar sozinho. Segure o texto abaixo e escolha Copiar.'}},'Copiar resultado'),av,area,$('button',{onclick:()=>inicio()},'Voltar')));
- if(fluxo&&Object.keys(SECOES).every(k=>feitos(k)>=(SECOES[k].passos?3:SECOES[k].itens.length)))desligar()}
+const pct=(a,b)=>b?Math.round(100*a/b)+'%':'-',MED=['notas','acordes','elise','peca'];
+function contas(){const o={};for(const k of MED){const ev=R.ev[k].filter(p=>p.length),l=ev.flat(),c={n:l.length,c:0,e:0,d:0,z:0,q:{s:0,sn:0,o:0,on:0,f:0,fn:0,m:0,mn:0},at:[]};for(const x of l){c[{c:'c',e:'e',d:'d',n:'z'}[x.r]]++;if(x.at)c.at.push(x.at);if(x.q)for(const z in c.q)c.q[z]+=x.q[z]||0}c.at.sort((a,b)=>a-b);c.med=c.at[c.at.length>>1]||0;c.vezes=ev.map(p=>[p.filter(x=>x.r==='c').length,p.length]);o[k]=c}
+ const j={n:0,c:0},p1={n:0,c:0},gr={n:0,c:0};for(const k of['elise','peca'])R.ev[k].forEach(p=>p.forEach((x,i)=>{const it=SECOES[k].itens[i];if(it.d.length&&it.e.length){j.n++;if(x.r==='c')j.c++}}));for(const k of MED)R.ev[k].forEach(p=>{if(p.length){p1.n++;if(p[0].r==='c')p1.c++}});R.ev.notas[0].forEach((x,i)=>{if(NOTAS[i].d[0]<60){gr.n++;if(x.r==='c')gr.c++}});o.juntas=j;o.primeiras=p1;o.graves=gr;return o}
+const oq=v=>v===undefined||v===null?'nao informado':v;
+function texto(){const c=contas(),l=['TESTE DO MICROFONE, RETESTE ('+VERSAO+')'],u=R.mic.at(-1)||{},I=R.info;
+ l.push('Aberto por: '+([...new Set(R.mic.map(m=>m.modo))].join(' e ')||'nao informado')+'. Tela '+screen.width+'x'+screen.height+'. iOS '+((navigator.userAgent.match(/OS (\d+[_\d]*)/)||[])[1]||'?').replace(/_/g,'.'));
+ l.push('Audio: '+oq(u.sr)+' Hz (microfone '+oq(u.srMic)+'), eco '+oq(u.eco)+', ruido '+oq(u.ruido)+', ganho '+oq(u.ganho)+'. Silencio '+oq(I.ruido)+' dB, limiar '+oq(I.fluxo)+', estouros '+(I.estouro||0)+', engasgos '+(I.engasgos||0)+'. Microfone ligado '+R.mic.length+' vez(es), '+R.mic.map(m=>m.espera).join(' ')+' ms');
+ const cs=MED.flatMap(k=>R.ev[k].flat()).map(x=>x.c).filter(x=>x>=0).sort((a,b)=>a-b);l.push('Analise: mediana '+(cs[cs.length>>1]??'-')+' ms, maior '+(cs.at(-1)??'-')+' ms. Tempo tocando '+Math.floor((I.tempo||0)/60)+' min '+Math.round((I.tempo||0)%60)+' s');
+ l.push('Calibracao: '+R.ev.calib[0].length+' de '+CALIB.length+', refeitas '+(I.recal||0)+', forcadas '+(I.forcadas||0)+'. Barulhos ignorados '+(I.barulhos||0));
+ l.push('Quando o app nao reconheceu: toquei a certa '+(I.sim||0)+', errei '+(I.errei||0)+', nao sei '+(I.naosei||0)+'. Voltou uma '+(I.voltou||0));
+ for(const k of MED){const x=c[k];if(!x.n)continue;l.push(`${SECOES[k].t}: ${x.c}/${x.n} certos (${pct(x.c,x.n)}), errado falso ${x.e}, nao ouvi bem ${x.d}, nada ${x.z}, atraso ${x.med} ms. Aceitou troca ${x.q.s}/${x.q.sn}, oitava ${x.q.o}/${x.q.on}, falta uma ${x.q.f}/${x.q.fn}, falta quinta ou oitava ${x.q.m}/${x.q.mn}`+(SECOES[k].vezes>1?'. Por vez '+x.vezes.map(p=>p.join('/')).join('  '):''))}
+ l.push(`Graves soltos: ${c.graves.c}/${c.graves.n}. Primeira nota: ${c.primeiras.c}/${c.primeiras.n}. Duas maos no mesmo instante: ${c.juntas.c}/${c.juntas.n} (${pct(c.juntas.c,c.juntas.n)})`,'','DETALHE');
+ if(R.ev.calib[0].length)l.push('C '+R.ev.calib[0].map(x=>x.n+':'+x.x+'/'+x.b+'/'+x.a+'@'+x.p+(x.f?'F':'')).join(' '));
+ const it=(k,p)=>p.map((x,i)=>{const z=SECOES[k].itens[i];return i+x.r+x.T+':'+x.x.join('.')+(x.g!=null?'g'+x.g:'')+(x.o?'o':'')+(x.b?'b'+x.b:'')+(x.r!=='c'?'('+[...z.e,...z.d].join('+')+')'+(x.t?'^'+x.t.map(e=>e.join('=')).join(','):'')+(x.lb!=null?'L'+x.lb+'/'+x.la:''):'')+(i%5===0&&x.p?'@'+x.p:'')}).join(' ');
+ for(const k of MED)R.ev[k].forEach((p,i)=>{if(p.length)l.push(SECOES[k].curto+(SECOES[k].vezes>1?i+1:'')+' '+it(k,p))});return l.join('\n')}
+function resultado(msg){parar();S=null;const c=contas(),tx=texto(),area=$('textarea',{readonly:true,'aria-label':'Resultado em texto'});area.value=tx;const av=$('p',{class:'s','aria-live':'polite'});
+ const leitura=()=>{const n=c.notas,a=c.acordes;if(n.n<30||a.n<20)return'Faltam as notas ou os acordes para dar uma leitura.';if(n.c/n.n>.95&&a.c/a.n>.85)return'Notas acima de 95% e acordes acima de 85%. Os dois critérios passaram.';return'Ficou abaixo de um dos critérios: notas acima de 95% e acordes acima de 85%. Me mande o texto antes de qualquer conclusão.'};
+ mostrar($('h1',{},'Resultado'),typeof msg==='string'&&$('p',{class:'aviso'},msg),$('p',{},leitura()),$('table',{},$('tr',{},$('th',{},'Parte'),$('th',{},'Certo'),$('th',{},'Errado falso'),$('th',{},'Não ouviu')),MED.filter(k=>c[k].n).map(k=>{const x=c[k];return $('tr',{},$('td',{},SECOES[k].t),$('td',{},pct(x.c,x.n)),$('td',{},pct(x.e,x.n)),$('td',{},pct(x.d+x.z,x.n)))}),c.juntas.n?$('tr',{},$('td',{},'Duas mãos no mesmo instante'),$('td',{},pct(c.juntas.c,c.juntas.n)),$('td',{},''),$('td',{},'')):null),
+  $('p',{class:'s'},'Copie o texto e cole na nossa conversa. São só números, sem som.'),$('div',{class:'pilha'},$('button',{class:'p',onclick:async()=>{let ok=false;try{await navigator.clipboard.writeText(tx);ok=true}catch(e){area.focus();area.select();area.setSelectionRange(0,tx.length);try{ok=document.execCommand('copy')}catch(e2){}}av.textContent=ok?'Copiado. Agora cole na conversa.':'Não deu para copiar sozinho. Segure o texto abaixo e escolha Copiar.'}},'Copiar resultado'),av,area,$('button',{onclick:()=>inicio()},'Voltar')))}
 inicio();
 </script>
 </body>
