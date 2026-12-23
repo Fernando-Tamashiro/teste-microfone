@@ -1,0 +1,236 @@
+<!doctype html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'unsafe-inline'; style-src 'unsafe-inline'; img-src data:; base-uri 'none'; form-action 'none'">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="Teste mic">
+<meta name="theme-color" content="#f7f6f3">
+<meta name="robots" content="noindex">
+<title>Teste do microfone, parte 2</title>
+<style>
+:root{--bg:#f7f6f3;--tinta:#1d1d1f;--suave:#5f6068;--linha:#d9d7d0;--dir:#1f5fa8;--esq:#b4541a;--ok:#1d7a46;--duv:#9a6a00;--err:#b3261e;--carta:#fff}
+*{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
+html,body{margin:0;background:var(--bg);color:var(--tinta);font:17px/1.42 -apple-system,system-ui,"Helvetica Neue",Arial,sans-serif;-webkit-text-size-adjust:100%}
+main{max-width:560px;margin:0 auto;padding:calc(14px + env(safe-area-inset-top)) 18px calc(20px + env(safe-area-inset-bottom));min-height:100vh;min-height:100svh;display:flex;flex-direction:column}
+h1{font-size:25px;line-height:1.2;margin:4px 0 8px}h2{font-size:19px;margin:18px 0 6px}p{margin:0 0 10px}.s{color:var(--suave);font-size:15px}
+button{font-family:inherit;font-size:17px;font-weight:600;line-height:1.2;min-height:50px;padding:12px 16px;border-radius:12px;border:1.5px solid var(--linha);background:var(--carta);color:var(--tinta);width:100%;touch-action:manipulation}
+button.p{background:var(--dir);border-color:var(--dir);color:#fff}button:disabled{opacity:.45}button:focus-visible{outline:3px solid #8fb6e6;outline-offset:2px}
+.linha{display:flex;gap:10px}.pilha{display:grid;gap:10px}.fim{margin-top:auto;padding-top:14px}
+.etapa{display:flex;justify-content:space-between;align-items:center;gap:12px;text-align:left}.etapa small{font-weight:400;color:var(--suave);font-size:14px;display:block;margin-top:2px}.etapa b{white-space:nowrap;font-size:15px}
+.aviso{border-left:4px solid var(--duv);background:#fff8e6;padding:10px 12px;border-radius:0 10px 10px 0;margin:0 0 12px;font-size:15px}
+.topo{display:flex;justify-content:space-between;font-size:15px;color:var(--suave)}.barra{height:5px;border-radius:3px;background:var(--linha);margin:8px 0 12px;overflow:hidden}.barra i{display:block;height:100%;background:var(--dir);width:0}
+.alvo{min-height:112px;display:flex;flex-direction:column;justify-content:center;text-align:center}.alvo div{font-size:28px;font-weight:700;line-height:1.25}.alvo .d{color:var(--dir)}.alvo .e{color:var(--esq)}.alvo small{font-size:15px;color:var(--suave);font-weight:400;display:block}
+svg{display:block;width:100%;height:auto}.fila{display:flex;gap:6px;margin:10px 0;overflow:hidden}.fila span{flex:1 1 0;min-width:0;text-align:center;font-size:14px;padding:6px 2px;border-radius:8px;border:1px solid var(--linha);background:var(--carta);line-height:1.25}.fila span.a{border-color:var(--dir);border-width:2px;font-weight:700}.fila .d{color:var(--dir);display:block}.fila .e{color:var(--esq);display:block}
+.estado{border-radius:12px;padding:12px;text-align:center;font-weight:700;margin:12px 0;min-height:66px;display:flex;flex-direction:column;justify-content:center;background:#e9e7e1}.estado small{font-weight:400;font-size:15px}.estado.ok{background:#dcf2e4;color:var(--ok)}.estado.duv{background:#fbeecb;color:var(--duv)}.estado.err{background:#f9dedb;color:var(--err)}
+table{border-collapse:collapse;width:100%;font-size:15px;margin:4px 0 10px}td,th{border-bottom:1px solid var(--linha);padding:7px 4px;text-align:right}td:first-child,th:first-child{text-align:left}th{color:var(--suave);font-weight:600}
+textarea{width:100%;height:150px;font:12px/1.35 ui-monospace,Menlo,monospace;border:1px solid var(--linha);border-radius:10px;padding:8px;background:#fff;color:var(--tinta)}
+.cols{display:flex;flex-direction:column;flex:1}.cols>.b{display:flex;flex-direction:column;flex:1}
+@media (orientation:landscape) and (max-height:480px){main{max-width:880px;padding-left:max(18px,env(safe-area-inset-left));padding-right:max(18px,env(safe-area-inset-right))}.cols{flex-direction:row;gap:20px}.cols>div{flex:1 1 0;min-width:0}.alvo{min-height:64px}.alvo div{font-size:24px}.estado{min-height:48px;padding:8px;margin:8px 0}button{min-height:44px}}
+</style>
+</head>
+<body><main id="tela"></main>
+<script>
+/*CORE-INICIO*/
+const Core=(()=>{
+const hz=m=>440*Math.pow(2,(m-69)/12), NF=32768, LO=28, HI=103, NH=20, POT=.6;
+const TEMPOS=[.12,.18,.26,.37,.5], POR_OITAVA=36, B0=58, NB=235, FMAX=5200;
+const fb=i=>B0*Math.pow(2,i/POR_OITAVA);
+class FFT{constructor(n){this.n=n;this.c=new Float32Array(n/2);this.s=new Float32Array(n/2);for(let i=0;i<n/2;i++){this.c[i]=Math.cos(2*Math.PI*i/n);this.s[i]=-Math.sin(2*Math.PI*i/n)}this.r=new Uint32Array(n);const b=Math.log2(n);for(let i=0;i<n;i++){let x=i,y=0;for(let j=0;j<b;j++){y=(y<<1)|(x&1);x>>=1}this.r[i]=y>>>0}this.a=new Float32Array(n);this.b=new Float32Array(n);this.j={}}
+ janela(L){return this.j[L]||(this.j[L]=Float32Array.from({length:L},(_,i)=>.5-.5*Math.cos(2*Math.PI*(i+.5)/L)))}
+ mag(x,ini,L,out){const{n,a,b,r,c,s}=this,w=this.janela(L);a.fill(0);b.fill(0);let soma=0;for(let i=0;i<L;i++){const k=ini+i;a[r[i]]=(k>=0&&k<x.length?x[k]:0)*w[i];soma+=w[i]}
+  for(let t=2;t<=n;t<<=1){const h=t>>1,p=n/t;for(let i=0;i<n;i+=t)for(let j=0,q=0;j<h;j++,q+=p){const u=i+j,v=u+h,tr=a[v]*c[q]-b[v]*s[q],ti=a[v]*s[q]+b[v]*c[q];a[v]=a[u]-tr;b[v]=b[u]-ti;a[u]+=tr;b[u]+=ti}}
+  const g=2/soma;for(let i=0;i<n/2;i++)out[i]=Math.hypot(a[i],b[i])*g;return out}}
+const inharm=m=>{const k=m-20;return Math.exp(.0926*k-13.64)+Math.exp(-.0847*k-5.82)};
+const parcial=(m,h)=>{const B=inharm(m);return h*hz(m)*Math.sqrt((1+B*h*h)/(1+B))};
+const generico=m=>Array.from({length:NH},(_,i)=>{const h=i+1,f=parcial(m,h);return Math.pow(h,-1.05)*Math.min(1,Math.pow(f/200,1.2))});
+class Detector{
+ constructor(sr){this.sr=sr;this.fft=new FFT(NF);this.ff=new FFT(2048);this.m1=new Float32Array(NF/2);this.m2=new Float32Array(NF/2);this.f1=new Float32Array(1024);this.f2=new Float32Array(1024);this.perfil={};this.gab={};this.piso=new Float32Array(NB).fill(1e-5);this.fluxoRef=.0;
+  this.lim={ouvida:.16,ouvida1:.5,estranha:.42,fluxo:1.6}}
+ faixas(mag,out){const k=NF/this.sr;for(let i=0;i<NB;i++){const a=fb(i-.5)*k,b=fb(i+.5)*k;let v=0;if(b-a<1.5){const c=fb(i)*k,j=c|0;v=mag[j]+(mag[j+1]-mag[j])*(c-j)}else for(let j=Math.ceil(a);j<=b;j++)if(mag[j]>v)v=mag[j];out[i]=v}return out}
+ amp(m){if(this.perfil[m])return this.perfil[m];const ks=Object.keys(this.perfil).map(Number);if(ks.length<12)return generico(m);let a=-1,b=999;for(const k of ks){if(k<m&&k>a)a=k;if(k>m&&k<b)b=k}if(a<0)return this.perfil[b];if(b>998)return this.perfil[a];const w=(m-a)/(b-a);return this.perfil[a].map((v,i)=>Math.exp((1-w)*Math.log(v+1e-3)+w*Math.log(this.perfil[b][i]+1e-3)))}
+ gabaritos(T){if(this.gab[T])return this.gab[T];const W=[],meia=2/T;for(let m=LO;m<=HI;m++){const w=new Float32Array(NB),a=this.amp(m);for(let h=1;h<=NH;h++){const f=parcial(m,h);if(f>FMAX||f<B0*.9)continue;const c=Math.log2(f/B0)*POR_OITAVA,lb=Math.max(meia/f*POR_OITAVA/Math.LN2,1.25+(h>5?.5:0)),r=Math.ceil(lb);for(let i=Math.max(0,Math.floor(c)-r);i<=Math.min(NB-1,Math.ceil(c)+r);i++){const d=Math.abs(i-c)/lb;if(d<1){const v=Math.pow(a[h-1]*(.5+.5*Math.cos(Math.PI*d)),POT);if(v>w[i])w[i]=v}}}let s=0;for(const v of w)s+=v*v;s=Math.sqrt(s)||1;for(let i=0;i<NB;i++)w[i]/=s;W.push(w)}
+  for(const q of[0,1,2]){const w=new Float32Array(NB);for(let i=0;i<NB;i++){const u=i/NB;w[i]=q==0?1:q==1?Math.max(0,1-2*u):Math.max(0,2*u-1)}let s=0;for(const v of w)s+=v*v;s=Math.sqrt(s);for(let i=0;i<NB;i++)w[i]/=s;W.push(w)}
+  return this.gab[T]=W}
+ ajustar(x,W,it=45){const K=W.length,h=new Float32Array(K).fill(.1),y=new Float32Array(NB),q=new Float32Array(NB),S=W.map(w=>{let s=1e-6;for(const v of w)s+=v;return s});
+  for(let t=0;t<it;t++){y.fill(1e-6);for(let k=0;k<K;k++){const g=h[k];if(g<1e-6)continue;const w=W[k];for(let i=0;i<NB;i++)y[i]+=g*w[i]}for(let i=0;i<NB;i++)q[i]=x[i]/y[i];for(let k=0;k<K;k++){if(h[k]<1e-6)continue;const w=W[k];let s=0;for(let i=0;i<NB;i++)s+=w[i]*q[i];h[k]*=s/S[k]}}return h}
+ // diferenca entre o som depois e antes do ataque
+ novo(buf,at,T){const L=Math.round(T*this.sr),sk=Math.round(.008*this.sr),a=new Float32Array(NB),b=new Float32Array(NB);this.faixas(this.fft.mag(buf,at+sk,L-sk,this.m1),a);const Lp=Math.min(L-sk,at-Math.round(.012*this.sr));if(Lp>1000)this.faixas(this.fft.mag(buf,at-Math.round(.012*this.sr)-Lp,Lp,this.m2),b);const x=new Float32Array(NB);let mx=0;for(let i=0;i<NB;i++){const v=Math.max(0,a[i]-1.05*b[i]-2.2*this.piso[i]);x[i]=v;if(v>mx)mx=v}const c=mx*.004;for(let i=0;i<NB;i++)x[i]=x[i]>c?Math.pow(x[i],POT):0;return{x,mx}}
+ ativ(buf,at,T){const{x,mx}=this.novo(buf,at,T);const h=this.ajustar(x,this.gabaritos(T));let M=1e-9;const r={};for(let m=LO;m<=HI;m++)if(h[m-LO]>M)M=h[m-LO];for(let m=LO;m<=HI;m++)r[m]=h[m-LO]/M;return{r,mx,x}}
+ calibrar(m,buf,at,T=.37){const{x}=this.novo(buf,at,T),a=[];let M=0;for(let h=1;h<=NH;h++){const f=parcial(m,h);let v=0;if(f<=FMAX&&f>=B0){const c=Math.round(Math.log2(f/B0)*POR_OITAVA);for(let i=Math.max(0,c-1);i<=Math.min(NB-1,c+1);i++)v=Math.max(v,x[i])}v=Math.pow(v,1/POT);a.push(v);M=Math.max(M,v)}if(M>0){this.perfil[m]=a.map(v=>v/M);this.gab={}}}
+ // toca = notas esperadas; soando = notas que ainda podem estar soando
+ julgar(r,toca,soando){const n=toca.length,E=new Set(toca),S=new Set(soando||[]),lim=n==1?this.lim.ouvida1:this.lim.ouvida;const parente=j=>toca.some(e=>[12,19,24,28,31,36,-12,-24].includes(j-e));
+  const ouv=toca.filter(e=>r[e]>=lim);let est=[],oit=false;for(let j=LO;j<=HI;j++){if(E.has(j)||S.has(j))continue;if(r[j]>=this.lim.estranha&&toca.some(e=>Math.abs(e-j)<=19)){if(parente(j))oit=true;else if([...S].some(s=>[12,19,24].includes(j-s))&&r[j]<.8)continue;else est.push(j)}}
+  const falta=toca.filter(e=>!ouv.includes(e));if(falta.length&&!est.length)for(let j=LO;j<=HI;j++)if(!E.has(j)&&!S.has(j)&&!parente(j)&&r[j]>=this.lim.ouvida&&falta.some(f=>Math.abs(f-j)<=2))est.push(j);const troca=falta.some(f=>[1,2].some(d=>[f-d,f+d].some(j=>!E.has(j)&&!S.has(j)&&r[j]>=this.lim.ouvida)));let res;if(!est.length&&(falta.length==0||(n>=4&&falta.length==1&&!troca)))res='certo';else if(est.length)res='errado';else res='duvida';return{res,ouv,est,falta,oit}}
+ fluxo(buf,fim){const L=2048,d=Math.round(.035*this.sr);this.mag2(buf,fim-L,this.f1);this.mag2(buf,fim-L-d,this.f2);let s=0,n=0;const k=2048/this.sr,g=this.pisoF||1e-4;for(let i=Math.ceil(150*k);i<5000*k;i+=1){const u=Math.log((this.f1[i]+g)/(this.f2[i]+g));if(u>0)s+=Math.min(u,3);n++}return 10*s/n}
+ mag2(buf,ini,out){return this.ff.mag(buf,ini,2048,out)}
+ silencio(buf,fim){const L=8192,a=new Float32Array(NB);this.piso.fill(0);let nf=0;for(let q=0;q<3;q++){this.faixas(this.fft.mag(buf,fim-L*(q+1),L,this.m1),a);for(let i=0;i<NB;i++)this.piso[i]=Math.max(this.piso[i],a[i])}for(let q=0;q<4;q++){this.mag2(buf,fim-2048*(q+1),this.f1);const k=2048/this.sr;let s=0,n=0;for(let i=Math.ceil(150*k);i<5000*k;i++){s+=this.f1[i];n++}nf=Math.max(nf,s/n)}this.pisoF=Math.max(nf*4,2e-6)}
+}
+class Escuta{
+ constructor(det){this.d=det;this.t0=-1;this.fim=-1;this.toca=[];this.soando=[];this.pico=0}
+ esperar(toca,soando){this.toca=toca.slice();this.soando=(soando||[]).slice();this.t0=-1}
+ subiu(buf){const n=Math.round(.024*this.d.sr),L=buf.length;let a=0,b=0;for(let i=L-n;i<L;i++)a+=buf[i]*buf[i];for(let i=L-2*n-Math.round(.01*this.d.sr),k=0;k<n;k++,i++)b+=buf[i]*buf[i];return a>b*0.6}
+ ataque(buf,agora){const sr=this.d.sr,p=Math.round(.004*sr),n=30,e=[];for(let i=0;i<n;i++){const a=buf.length-p*(n-i);let s=0;for(let k=0;k<p;k++)s+=buf[a+k]*buf[a+k];e.push(Math.sqrt(s/p))}let mi=1e9,im=0,ini=0,g=0;for(let i=2;i<n;i++){const antes=(e[i-1]+e[i-2])/2+1e-6,r=e[i]/antes*Math.min(1,e[i]/(Math.max(...e)+1e-9)*2);if(r>g){g=r;ini=i}}return agora-(n-ini)*.004}
+ tick(buf,agora){if(!this.toca.length)return null;const d=this.d,f=d.fluxo(buf,buf.length);
+  if(this.t0<0){if(agora-this.fim<.02||f<d.lim.fluxo||!this.subiu(buf))return null;const t=this.ataque(buf,agora);if(t<this.fim-.03||t-this.ult<.1)return null;this.t0=t;this.i=0;this.out=null;return{tipo:'ataque',t,f}}
+  const T=Core_T[this.i],passou=agora-this.t0;
+  if(passou>.17&&f>d.lim.fluxo*1.15&&this.i>0){const t=this.ataque(buf,agora);if(t-this.t0>.15&&this.out)return this.fechar(agora,t)}
+  if(passou<T+.004)return null;const at=buf.length-Math.round(passou*d.sr),z=performance.now(),a=d.ativ(buf,at,T);this.out=d.julgar(a.r,this.toca,this.soando);this.out.T=T;this.out.r=a.r;this.out.at=at;this.custo=performance.now()-z;this.i++;
+  const min=Math.min(...this.toca)<48?.18:.12;if((this.out.res=='certo'&&T>=min)||this.i>=Core_T.length)return this.fechar(agora);return null}
+ fechar(agora,prox){const o=this.out;this.ult=this.t0;const t=this.t0;this.t0=-1;this.fim=prox?prox-.05:agora;return{tipo:'resultado',t,atraso:agora-t,...o}}
+}
+const Core_T=TEMPOS;
+return{Detector,Escuta,hz,TEMPOS,LO,HI,NF}})();
+/*CORE-FIM*/
+
+</script>
+<script>
+'use strict';
+const VERSAO='2026-12-23a';
+const $=(t,a={},...f)=>{const e=document.createElement(t);for(const k in a){if(k==='class')e.className=a[k];else if(k.startsWith('on'))e.addEventListener(k.slice(2),a[k]);else if(k==='html')e.innerHTML=a[k];else if(a[k]===true)e.setAttribute(k,'');else if(a[k]!==false)e.setAttribute(k,a[k])}for(const x of f.flat())if(x!=null&&x!==false&&x!==0)e.append(x);return e};
+const tela=document.getElementById('tela');const mostrar=(...x)=>{tela.replaceChildren(...x.flat().filter(Boolean));scrollTo(0,0)};
+
+// ---------- notas e exercicios ----------
+const L={C:0,D:2,E:4,F:5,G:7,A:9,B:11},NOME=['dó','dó sustenido','ré','ré sustenido','mi','fá','fá sustenido','sol','sol sustenido','lá','lá sustenido','si'],CURTO=['dó','dó#','ré','ré#','mi','fá','fá#','sol','sol#','lá','lá#','si'];
+const md=s=>L[s[0]]+(s.includes('#')?1:0)+12*(+s.at(-1)+1),nome=m=>NOME[m%12],curto=m=>CURTO[m%12];
+const REGIAO={2:'2 oitavas abaixo do dó central',3:'1 oitava abaixo do dó central',4:'região do dó central',5:'1 oitava acima do dó central',6:'2 oitavas acima do dó central'};
+const oit=m=>Math.floor(m/12)-1;
+const NOTAS=[4,3,5,2,6].flatMap(o=>['C','D#','F','G#','A','B'].map(n=>({d:[md(n+o)],e:[]})));
+const AC=t=>t.split('|').map(x=>{const[e,d]=x.split('/').map(p=>p.trim()?p.trim().split(' ').map(md):[]);return{e,d}});
+const ACORDES=AC('/C4 E4|/D4 F4|/E4 G4|/C4 G4|/A3 E4|/C4 C5|/C4 E4 G4|/F4 A4 C5|/G4 B4 D5|/E4 G4 C5|/G4 C5 E5|A2 C3 E3/|E2 G#2 B2/|D3 F3 A3/|C3/E4 G4 C5|A2/C4 E4 A4|G2/B3 D4 G4|C3 G3/E4 C5|F2 C3/A3 F4|E2 B2/G#3 E4');
+const voz=t=>{const v=[];let p=0;for(const c of t.split('|'))for(const x of c.trim().split(' ')){const[n,d]=x.split(':');v.push([p,md(n),+d]);p+=+d}return v};
+const juntar=(d,e)=>{const m=new Map();for(const[k,v]of[['d',d],['e',e]])for(const[t,n,dur]of v){if(!m.has(t))m.set(t,{t,d:[],e:[],seg:[]});m.get(t)[k].push(n)}const r=[...m.values()].sort((a,b)=>a.t-b.t);for(const x of r)for(const[t,n,dur]of[...d,...e])if(t<x.t&&t+dur>x.t)x.seg.push(n);return r};
+const PECA=juntar(voz('G4:1 E4:1 C4:2|D4:1 E4:1 F4:2|E4:1 G4:1 F4:1 D4:1|E4:2 C4:2|C4:1 D4:1 E4:1 G4:1|F4:1 E4:1 D4:2|E4:1 C4:1 D4:1 D4:1|C4:4'),voz('C3:4|G3:4|C3:2 G3:2|C3:2 E3:2|C3:4|D3:2 G3:2|E3:2 G3:2|C3:4'));
+const m1='E5 D#5 E5 B4 D5 C5',m2='A2/A4 E3/ A3/ C4 E4 A4',m3='E2/B4 E3/ G#3/ E4 G#4 B4';
+const ELISE=['E5 D#5',m1,m2,m3,'A2/C5 E3/ A3/ E4 E5 D#5',m1,m2,'E2/B4 E3/ G#3/ E4 C5 B4','A2/A4 E3/ A3/'].join(' ').split(' ').map(x=>{const[a,b]=x.split('/');return b===undefined?{e:[],d:[md(a)],seg:[]}:{e:[md(a)],d:b?[md(b)]:[],seg:[]}});
+const SECOES={
+ notas:{t:'30 notas',curto:'N',itens:NOTAS,vezes:1,passos:false,como:'Uma nota por vez. Segure por 2 segundos e solte.'},
+ acordes:{t:'20 acordes',curto:'A',itens:ACORDES,vezes:1,passos:false,como:'Toque as notas juntas, segure por 2 segundos e solte.'},
+ peca:{t:'Peça do diagnóstico',curto:'P',itens:PECA,vezes:3,passos:true,seg:3,como:'É a peça do teste 2, com os nomes. Devagar, sem pedal. Toque o que a tela pede e espere ela andar.'},
+ elise:{t:'Für Elise, compassos 1 a 8',curto:'E',nome2:'Für Elise',itens:ELISE,vezes:3,passos:true,seg:6,como:'Metade da velocidade, sem pedal. Toque o que a tela pede e espere ela andar.'}};
+
+// ---------- resultado guardado so neste aparelho (numeros, nunca som) ----------
+const CHAVE='teste-mic-2';let R;const novo=()=>({v:VERSAO,ev:{notas:[],acordes:[],peca:[[],[],[]],elise:[[],[],[]]},mic:[],perfil:{},info:{}});
+try{R=JSON.parse(localStorage.getItem(CHAVE))}catch(e){}if(!R||!R.ev)R=novo();const salvar=()=>{try{localStorage.setItem(CHAVE,JSON.stringify(R));return true}catch(e){return false}};
+const sozinho=()=>navigator.standalone===true||matchMedia('(display-mode: standalone)').matches;
+const modo=()=>sozinho()?'icone':'safari';
+
+// ---------- microfone ----------
+let ctx,fluxo,an,buf,det,esc,rel,travaTela;
+async function ligar(){
+ if(!navigator.mediaDevices||!navigator.mediaDevices.getUserMedia)throw new Error('Este endereço não libera o microfone. A página precisa abrir em https.');
+ const AC=window.AudioContext||window.webkitAudioContext;if(!ctx||ctx.state==='closed')ctx=new AC();const pronto=ctx.resume();
+ const t=performance.now();fluxo=await navigator.mediaDevices.getUserMedia({audio:{echoCancellation:false,noiseSuppression:false,autoGainControl:false}});const espera=Math.round(performance.now()-t);await pronto;
+ const tr=fluxo.getAudioTracks()[0],cfg=tr.getSettings?tr.getSettings():{};
+ const f=ctx.createMediaStreamSource(fluxo);an=ctx.createAnalyser();an.fftSize=32768;const mudo=ctx.createGain();mudo.gain.value=0;f.connect(an);an.connect(mudo);mudo.connect(ctx.destination);buf=new Float32Array(an.fftSize);
+ det=new Core.Detector(ctx.sampleRate);for(const k in R.perfil)det.perfil[k]=R.perfil[k];esc=new Core.Escuta(det);
+ R.mic.push({modo:modo(),espera,sr:ctx.sampleRate,eco:cfg.echoCancellation,ruido:cfg.noiseSuppression,ganho:cfg.autoGainControl});if(R.mic.length>12)R.mic.shift();salvar();
+ tr.addEventListener('ended',()=>{if(fluxo){desligar();inicio('O iPhone desligou o microfone. Toque em Ligar para continuar de onde parou.')}});
+ try{travaTela=await navigator.wakeLock.request('screen')}catch(e){}
+}
+function desligar(){parar();if(fluxo){const f=fluxo;fluxo=null;f.getTracks().forEach(t=>t.stop())}if(ctx&&ctx.state!=='closed')ctx.close().catch(()=>{});ctx=null;if(travaTela){travaTela.release().catch(()=>{});travaTela=null}if(buf)buf.fill(0)}
+const parar=()=>{clearTimeout(rel);rel=0};
+const ler=()=>{an.getFloatTimeDomainData(buf);return ctx.currentTime};
+document.addEventListener('visibilitychange',()=>{if(document.hidden&&fluxo){desligar();inicio('O teste pausou porque você saiu da página. O que já foi feito está guardado.')}});
+
+// ---------- telas ----------
+const feitos=k=>SECOES[k].passos?R.ev[k].filter(p=>p.length>=SECOES[k].itens.length).length:R.ev[k].length;
+function inicio(msg){
+ parar();const ligado=!!fluxo;
+ const linhas=Object.keys(SECOES).map((k,i)=>{const s=SECOES[k],f=feitos(k),tot=s.passos?s.vezes:s.itens.length,ok=f>=tot;const antes=i&&Object.keys(SECOES).slice(0,1).some(z=>feitos(z)<SECOES[z].itens.length);
+  return $('button',{class:'etapa',disabled:!!(!ligado||(antes&&!ok)),onclick:()=>explicar(k)},$('span',{},`${i+1}. ${s.t}`,$('small',{},s.passos?'3 passadas, cerca de 3 minutos cada':i?'cerca de 3 minutos':'cerca de 4 minutos, e calibra o resto')),$('b',{},ok?'Feito':`${f} de ${tot}`))});
+ const temAlgo=Object.keys(SECOES).some(k=>feitos(k)>0);
+ mostrar($('h1',{},'Teste do microfone, parte 2'),$('p',{class:'s'},sozinho()?'Aberto pelo ícone, em modo de app.':'Aberto em uma aba do Safari.'),
+  msg&&$('p',{class:'aviso'},msg),
+  !sozinho()&&$('p',{class:'aviso'},'O teste vale pelo ícone. No Safari, toque em Compartilhar e em Adicionar à Tela de Início. Depois abra por lá. Sem barra de endereço na tela, deu certo.'),
+  !ligado&&$('p',{},'Piano no alto-falante, no volume de sempre, sem pedal. iPhone na estante. O som é analisado na hora e descartado. Nada é gravado nem enviado.'),
+  $('div',{class:'pilha'},!ligado?$('button',{class:'p',onclick:comecar},temAlgo?'Ligar o microfone e continuar':'Ligar o microfone'):$('button',{onclick:()=>{desligar();inicio('Microfone desligado. Ligue de novo e veja se o iPhone pede a permissão outra vez.')}},'Desligar o microfone'),linhas,
+   temAlgo&&$('button',{class:ligado?'':'',onclick:resultado},'Ver o resultado')),
+  temAlgo&&$('p',{class:'s fim'},$('button',{onclick:()=>{if(apagarOk){R=novo();salvar();apagarOk=false;if(det)det=new Core.Detector(ctx?ctx.sampleRate:48000),esc=new Core.Escuta(det);if(fluxo)silencio();else inicio('Resultado apagado.')}else{apagarOk=true;inicio('Toque de novo em Apagar para confirmar.')}}},'Apagar tudo e recomeçar')));
+}
+let apagarOk=false;
+async function comecar(){
+ mostrar($('h1',{},'Ligando o microfone'),$('p',{},'Se o iPhone perguntar, toque em Permitir.'));
+ try{await ligar()}catch(e){desligar();return inicio(e.name==='NotAllowedError'?'O microfone não foi permitido. Toque em Ligar e escolha Permitir.':'Não consegui ligar o microfone: '+(e.message||e.name))}
+ if(ctx.sampleRate<32000){const s=ctx.sampleRate;desligar();return inicio('O som está chegando com qualidade baixa ('+s+' Hz). Desligue fones Bluetooth e tente de novo.')}
+ silencio();
+}
+function silencio(){
+ mostrar($('h1',{},'Fique em silêncio'),$('p',{},'Três segundos, sem tocar nem falar. O app mede o ruído do quarto.'),$('div',{class:'estado'},'Medindo'));
+ setTimeout(()=>{if(!ctx)return;ler();let p=0;for(const v of buf)p=Math.max(p,Math.abs(v));if(p===0){desligar();return inicio('O microfone abriu, mas não chegou som. Feche a página, abra de novo e tente outra vez. Se repetir, me conte.')}det.silencio(buf,buf.length);let f=0;for(let i=0;i<6;i++)f=Math.max(f,det.fluxo(buf,buf.length-i*3000));det.lim.fluxo=Math.min(3,Math.max(1.6,f*2));R.info.ruido=+(20*Math.log10(p)).toFixed(0);R.info.fluxo=+det.lim.fluxo.toFixed(2);salvar();inicio()},3000);
+}
+function explicar(k){apagarOk=false;const s=SECOES[k];mostrar($('h1',{},s.t),$('p',{},s.como),$('p',{},'A cor laranja é a mão esquerda. A azul é a direita. O ponto vermelho no teclado é o dó central.'),$('p',{},$('b',{},'Se você errar, '),'toque em "Não valeu, repetir". O teste mede o microfone, não você.'),$('p',{},$('b',{},'Se tocar certo e a tela não reagir, '),'use "Toquei e nada aconteceu".'),$('div',{class:'pilha fim'},$('button',{class:'p',onclick:()=>rodar(k)},(s.passos?R.ev[k].some(p=>p.length)&&feitos(k)<s.vezes:R.ev[k].length&&feitos(k)<s.itens.length)?'Continuar':'Começar'),$('button',{onclick:()=>inicio()},'Voltar')))}
+
+function teclado(de,ate,mostra,seg){
+ de-=de%12<5?de%12:de%12-5;const fimOit=ate%12<5?4:11;ate+=fimOit-ate%12;const br=[];for(let m=de;m<=ate;m++)if(![1,3,6,8,10].includes(m%12))br.push(m);
+ const W=700,w=W/br.length,H=Math.min(160,Math.max(118,w*4.4)),cor=m=>mostra.e.includes(m)?'#b4541a':mostra.d.includes(m)?'#1f5fa8':(seg||[]).includes(m)?'#cfd6df':null;let o='';
+ br.forEach((m,i)=>{o+=`<rect x="${(i*w).toFixed(1)}" y="0" width="${w.toFixed(1)}" height="${H}" fill="${cor(m)||'#fff'}" stroke="#777" stroke-width="1"/>`;if(cor(m)&&w>30&&!(seg||[]).includes(m))o+=`<text x="${((i+.5)*w).toFixed(1)}" y="${H-12}" text-anchor="middle" font-size="${Math.min(24,w*.5)}" font-weight="700" fill="#fff">${curto(m)}</text>`;if(m===60)o+=`<circle cx="${((i+.5)*w).toFixed(1)}" cy="${H+11}" r="6" fill="#b3261e"/>`});
+ br.forEach((m,i)=>{if([0,2,5,7,9].includes(m%12)&&m+1<=ate){const c=cor(m+1);o+=`<rect x="${((i+1)*w-w*.3).toFixed(1)}" y="0" width="${(w*.6).toFixed(1)}" height="${H*.6}" fill="${c||'#222'}" stroke="#222"/>`}});
+ return $('div',{role:'img','aria-label':'Teclado com as teclas marcadas',html:`<svg viewBox="0 0 700 ${H+20}">${o}</svg>`})}
+
+let S;// estado da secao em andamento
+function rodar(k){
+ const s=SECOES[k];let passada=0;if(s.passos){passada=R.ev[k].findIndex(p=>p.length<s.itens.length);if(passada<0){R.ev[k]=[[],[],[]];passada=0}}else if(R.ev[k].length>=s.itens.length)R.ev[k]=[];
+ S={k,s,passada,lista:s.passos?R.ev[k][passada]:R.ev[k],atual:null,calib:null};S.i=S.lista.length;const tds=s.itens.flatMap(x=>[...x.d,...x.e]);S.min=Math.min(...tds);S.max=Math.max(...tds);
+ S.el={topo:$('div',{class:'topo'}),barra:$('i'),alvo:$('div',{class:'alvo'}),tec:$('div'),fila:$('div',{class:'fila'}),est:$('div',{class:'estado','aria-live':'polite'})};
+ mostrar(S.el.topo,$('div',{class:'barra'},S.el.barra),$('div',{class:'cols'},$('div',{},S.el.alvo,S.el.tec,s.passos?S.el.fila:null),$('div',{class:'b'},S.el.est,$('div',{class:'pilha fim'},$('div',{class:'linha'},$('button',{onclick:naoValeu},'Não valeu, repetir'),$('button',{onclick:nada},'Toquei e nada aconteceu')),$('button',{onclick:()=>{parar();S=null;inicio()}},'Parar e guardar')))));
+ pedir();laco();
+}
+const rotulo=(it,g)=>[it.d.length?$('div',{class:'d'},(it.e.length||g?'Direita: ':'')+it.d.map(nome).join(', ')):null,it.e.length?$('div',{class:'e'},'Esquerda: '+it.e.map(nome).join(', ')):null];
+function pedir(){
+ const{s,k,el}=S,it=s.itens[S.i],tudo=[...it.e,...it.d];S.t0=0;S.atual=S.atual&&S.atual.i===S.i?S.atual:{i:S.i,tent:0,prim:null};
+ const so=[];if(s.passos)for(let q=Math.max(0,S.i-s.seg);q<S.i;q++)so.push(...s.itens[q].e,...s.itens[q].d);(it.seg||[]).forEach(n=>so.push(n));esc.esperar(tudo,so.filter(n=>!tudo.includes(n)));
+ el.topo.replaceChildren($('span',{},(s.nome2||s.t)+(s.passos?`, passada ${S.passada+1} de ${s.vezes}`:'')),$('span',{},`${S.i+1} de ${s.itens.length}`));el.barra.style.width=100*S.i/s.itens.length+'%';
+ el.alvo.replaceChildren(...rotulo(it,s.passos||tudo.length>1).filter(Boolean));if(k==='notas')el.alvo.append($('small',{},REGIAO[oit(tudo[0])]));if(it.seg&&it.seg.length)el.alvo.append($('small',{},'Continue segurando: '+it.seg.map(nome).join(', ')));
+ let a=S.min,b=S.max;if(!s.passos){a=Math.min(...tudo);b=Math.max(...tudo);if(k==='notas'){a=36;b=95}else{a=Math.min(a,55);b=Math.max(b,64)}}el.tec.replaceChildren(teclado(a,b,it,it.seg));
+ if(s.passos)el.fila.replaceChildren(...[0,1,2,3,4].map(q=>{const x=s.itens[S.i+q];return x?$('span',{class:q?'':'a'},$('i',{class:'d',style:'font-style:normal'},x.d.map(curto).join(' ')||'\u00a0'),$('i',{class:'e',style:'font-style:normal'},x.e.map(curto).join(' ')||'\u00a0')):$('span',{style:'visibility:hidden'},'.')}));
+}
+const estado=(c,t,m)=>{S.el.est.className='estado '+c;S.el.est.replaceChildren(t,...(m?[$('small',{},m)]:[]))};
+function laco(){
+ parar();estado('','Toque agora');let ant=0;
+ const passo=()=>{if(!S||!ctx)return;rel=setTimeout(passo,14);if(ctx.state!=='running'){ctx.resume();return}const t=ler();if(ant&&t-ant>.12)R.info.engasgos=(R.info.engasgos||0)+1;ant=t;
+  if(S.calib&&t-S.calib.t>.46){const c=S.calib;S.calib=null;if(t-c.t<.62){det.calibrar(c.n,buf,buf.length-Math.round((t-c.t)*ctx.sampleRate));if(det.perfil[c.n])R.perfil[c.n]=det.perfil[c.n].map(v=>+v.toFixed(3))}}
+  if(S.pausa&&t<S.pausa)return;const o=esc.tick(buf,t);if(!o)return;if(o.tipo==='ataque')return estado('','Ouvindo');decidir(o,t)};passo();
+}
+const db=(at,sr)=>{let p=0;for(let i=Math.max(0,at);i<buf.length;i++)p=Math.max(p,Math.abs(buf[i]));return p};
+// iscas: com o mesmo som, o que o app diria se a partitura pedisse outra coisa
+function iscas(o,it){const ns=[...it.e,...it.d],so=esc.soando,q={s:0,sn:0,o:0,on:0,f:0,fn:0};const v=(a,c)=>{q[c+'n']++;if(det.julgar(o.r,a,so.filter(n=>!a.includes(n))).res==='certo')q[c]++};
+ [1,-1,2,-2].forEach((d,j)=>{const z=j%ns.length,a=ns.map((n,i)=>i===z?n+d:n);if(new Set(a).size===ns.length&&a.every(n=>n>=28&&n<=103))v(a,'s')});if(ns.length===1)for(const d of[12,-12])if(ns[0]+d>=28&&ns[0]+d<=103)v([ns[0]+d],'o');for(const d of[3,-4])if(!ns.includes(ns[0]+d))v([...ns,ns[0]+d],'f');return q}
+function decidir(o,t){
+ const{s,k}=S,it=s.itens[S.i],ns=[...it.e,...it.d],p=db(o.at),a=S.atual;a.tent++;const reg={r:o.res[0],T:Math.round(o.T*100),x:ns.map(n=>Math.min(99,Math.round(o.r[n]*100))),p:Math.round(20*Math.log10(p+1e-6)),c:Math.round(esc.custo),q:iscas(o,it),at:Math.round(o.atraso*1000)};if(o.est.length)reg.e=o.est.slice(0,3).map(j=>[j,Math.round(o.r[j]*100)]);if(o.oit)reg.o=1;if(!a.prim)a.prim=reg;
+ if(p>.98)R.info.estouro=(R.info.estouro||0)+1;
+ if(o.res==='certo')estado('ok','Certo');else if(o.res==='errado')estado('err','Ouvi outra nota: '+o.est.slice(0,2).map(nome).join(' e '),s.passos?'Se você tocou certo, toque de novo. Se errou, use Não valeu.':'Se você errou, use Não valeu.');else estado('duv','Não ouvi bem',(o.falta.length?'Faltou ouvir: '+o.falta.map(nome).join(', ')+'. ':'')+(s.passos?'Toque de novo.':''));
+ if(!s.passos){if(k==='notas'&&o.res!=='errado')S.calib={n:ns[0],t:o.t};S.pausa=t+1.1;return avancar(1100)}
+ if(o.res==='certo'||a.tent>=3)avancar(0)
+}
+function avancar(ms){const vez=S;S.lista.push({...S.atual.prim,k:S.atual.tent});S.i++;S.atual=null;salvar();const ir=()=>{if(S!==vez)return;if(S.i>=S.s.itens.length)return terminou();pedir();if(ms)estado('','Toque agora')};ms?setTimeout(ir,ms):ir()}
+function naoValeu(){if(!S)return;if(S.atual&&S.atual.tent&&S.i<S.s.itens.length){S.atual=null;R.info.descartes=(R.info.descartes||0)+1}else if(S.lista.length){S.lista.pop();S.i=S.lista.length;S.atual=null;R.info.descartes=(R.info.descartes||0)+1}S.calib=null;salvar();pedir();estado('','Toque de novo','Essa última não conta.')}
+function nada(){if(!S||!S.atual)return;const a=S.atual;a.tent++;if(!a.prim)a.prim={r:'n',x:[],T:0};if(!S.s.passos||a.tent>=3)return avancar(S.s.passos?0:300);estado('duv','Anotado','Toque de novo.')}
+function terminou(){parar();const{k,s,lista}=S,c=lista.filter(e=>e.r==='c').length;const p=S.passada;S=null;const mais=s.passos&&R.ev[k].some(x=>x.length<s.itens.length);const ks=Object.keys(SECOES),pr=ks[ks.indexOf(k)+1];
+ mostrar($('h1',{},s.passos?`Passada ${p+1} terminada`:s.t+': terminado'),$('p',{},`O app acertou ${c} de ${lista.length} na primeira tentativa.`),s.passos&&$('p',{class:'s'},'Se você errou muitas vezes nesta passada, descarte e toque de novo.'),$('div',{class:'pilha fim'},mais?$('button',{class:'p',onclick:()=>rodar(k)},'Próxima passada'):pr?$('button',{class:'p',onclick:()=>explicar(pr)},'Seguir para: '+SECOES[pr].t):$('button',{class:'p',onclick:resultado},'Ver o resultado'),s.passos&&$('button',{onclick:()=>{R.ev[k][p]=[];salvar();rodar(k)}},'Descartar esta passada'),$('button',{onclick:()=>inicio()},'Voltar ao início')))}
+
+// ---------- resultado ----------
+const pct=(a,b)=>b?Math.round(100*a/b)+'%':'-';
+function contas(){const o={};for(const k in SECOES){const s=SECOES[k],ev=s.passos?R.ev[k].filter(p=>p.length>=s.itens.length):[R.ev[k]];const l=ev.flat(),c={n:l.length,c:0,e:0,d:0,z:0,q:{s:0,sn:0,o:0,on:0,f:0,fn:0},at:[],passadas:ev.length};for(const x of l){c[{c:'c',e:'e',d:'d',n:'z'}[x.r]]++;if(x.at)c.at.push(x.at);if(x.q)for(const z in c.q)c.q[z]+=x.q[z]||0}c.at.sort((a,b)=>a-b);c.med=c.at[c.at.length>>1]||0;c.porPassada=s.passos?ev.map(p=>[p.filter(x=>x.r==='c').length,p.filter(x=>x.r==='e').length,p.filter(x=>x.r==='d'||x.r==='n').length,p.length]):[];o[k]=c}
+ const j={n:0,c:0};for(const k of['peca','elise'])R.ev[k].forEach(p=>p.forEach((x,i)=>{const it=SECOES[k].itens[i];if(p.length>=SECOES[k].itens.length&&(it.d.length&&it.e.length)){j.n++;if(x.r==='c')j.c++}}));o.juntas=j;return o}
+function texto(){const c=contas(),l=['TESTE DO MICROFONE, PARTE 2 ('+VERSAO+')'],u=R.mic.at(-1)||{};
+ l.push('Aberto por: '+[...new Set(R.mic.map(m=>m.modo))].join(' e ')+'. Tela '+screen.width+'x'+screen.height+'. '+((navigator.userAgent.match(/OS (\d+[_\d]*)/)||[])[1]||'').replace(/_/g,'.'));
+ l.push('Audio: '+u.sr+' Hz, eco '+u.eco+', ruido '+u.ruido+', ganho '+u.ganho+'. Silencio '+R.info.ruido+' dB, limiar '+R.info.fluxo+', estouros '+(R.info.estouro||0)+', engasgos '+(R.info.engasgos||0)+', descartes '+(R.info.descartes||0));
+ const cs=Object.values(R.ev).flat(2).map(x=>x.c).filter(x=>x>=0).sort((a,b)=>a-b);l.push('Analise: mediana '+(cs[cs.length>>1]??'-')+' ms, maior '+(cs.at(-1)??'-')+' ms');
+ l.push('Microfone ligado: '+R.mic.map(m=>m.modo[0]+m.espera).join(' ')+' ms');
+ for(const k in SECOES){const x=c[k];if(!x.n)continue;l.push(`${SECOES[k].t}: ${x.c}/${x.n} certos (${pct(x.c,x.n)}), errado falso ${x.e}, nao ouvi bem ${x.d}, nada ${x.z}, atraso ${x.med} ms. Aceitou troca ${x.q.s}/${x.q.sn}, oitava ${x.q.o}/${x.q.on}, nota a mais ${x.q.f}/${x.q.fn}`);if(x.porPassada.length)l.push('  por passada (certo, errado, nao ouvi, total): '+x.porPassada.map(p=>p.join('/')).join('  '))}
+ l.push(`Duas maos no mesmo instante: ${c.juntas.c}/${c.juntas.n} (${pct(c.juntas.c,c.juntas.n)})`,'','DETALHE');
+ const it=(k,p)=>p.map((x,i)=>{const z=SECOES[k].itens[i];return i+x.r+x.T+':'+x.x.join('.')+(x.e?'!'+x.e.map(e=>e.join('=')).join(','):'')+(x.o?'o':'')+(x.r!=='c'?'('+[...z.e,...z.d].join('+')+')':'')+(x.k>1?'x'+x.k:'')+(i%5===0&&x.p?'@'+x.p:'')}).join(' ');
+ for(const k in SECOES){const s=SECOES[k];if(s.passos)R.ev[k].forEach((p,i)=>{if(p.length)l.push(s.curto+(i+1)+' '+it(k,p))});else if(R.ev[k].length)l.push(s.curto+' '+it(k,R.ev[k]))}
+ return l.join('\n')}
+function resultado(){parar();S=null;const c=contas(),tx=texto(),area=$('textarea',{readonly:true,'aria-label':'Resultado em texto'});area.value=tx;const av=$('p',{class:'s','aria-live':'polite'});
+ const leitura=()=>{const n=c.notas,a=c.acordes;if(n.n<30||a.n<20)return'Faltam as notas ou os acordes para dar uma leitura.';if(n.c/n.n<.9)return'As notas ficaram abaixo do esperado. Me mande o resultado antes de qualquer conclusão.';if(n.c/n.n<=.95||a.c/a.n<=.85)return'As notas passaram perto, ou os acordes ficaram abaixo de 85%. Vou olhar o detalhe antes de decidir.';return'Notas acima de 95% e acordes acima de 85%. O plano segue como está.'};
+ mostrar($('h1',{},'Resultado'),$('p',{},leitura()),$('table',{},$('tr',{},$('th',{},'Parte'),$('th',{},'Certo'),$('th',{},'Errado falso'),$('th',{},'Não ouviu')),Object.keys(SECOES).filter(k=>c[k].n).map(k=>{const x=c[k];return $('tr',{},$('td',{},SECOES[k].t),$('td',{},pct(x.c,x.n)),$('td',{},pct(x.e,x.n)),$('td',{},pct(x.d+x.z,x.n)))}),c.juntas.n?$('tr',{},$('td',{},'Duas mãos no mesmo instante'),$('td',{},pct(c.juntas.c,c.juntas.n)),$('td',{},''),$('td',{},'')):null),
+  $('p',{class:'s'},'Copie o texto e cole na nossa conversa. São só números, sem som.'),$('div',{class:'pilha'},$('button',{class:'p',onclick:async()=>{let ok=false;try{await navigator.clipboard.writeText(tx);ok=true}catch(e){area.focus();area.select();area.setSelectionRange(0,tx.length);try{ok=document.execCommand('copy')}catch(e2){}}av.textContent=ok?'Copiado. Agora cole na conversa.':'Não deu para copiar sozinho. Segure o texto abaixo e escolha Copiar.'}},'Copiar resultado'),av,area,$('button',{onclick:()=>inicio()},'Voltar')));
+ if(fluxo&&Object.keys(SECOES).every(k=>feitos(k)>=(SECOES[k].passos?3:SECOES[k].itens.length)))desligar()}
+inicio();
+</script>
+</body>
+</html>
